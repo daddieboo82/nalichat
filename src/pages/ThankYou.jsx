@@ -18,6 +18,7 @@ export default function ThankYou() {
   const [purchaseVerification, setPurchaseVerification] = useState("processing");
   const [purchaseKind, setPurchaseKind] = useState("donation");
   const [subscriptionConfirmation, setSubscriptionConfirmation] = useState("processing");
+  const [subscriptionCheckAttempt, setSubscriptionCheckAttempt] = useState(0);
   const { refetch: refetchSubscription } = useSubscription();
 
   const urlParams = new URLSearchParams(window.location.search);
@@ -52,7 +53,7 @@ export default function ThankYou() {
   }, []);
 
   useEffect(() => {
-    let active = true;
+    const confirmation = new AbortController();
 
     const confirmSubscription = async () => {
       let checkoutAttribution = null;
@@ -65,6 +66,7 @@ export default function ThankYou() {
       try { expectedPayPalAgreementId = sessionStorage.getItem(CHECKOUT_SUBSCRIPTION_ID_KEY); } catch {}
       setSubscriptionConfirmation("processing");
       const result = await pollForSubscriptionConfirmation({
+        signal: confirmation.signal,
         fetchStatus: async () => {
           const queryResult = await refetchSubscription();
           if (queryResult.error) throw queryResult.error;
@@ -78,7 +80,7 @@ export default function ThankYou() {
           return subscription;
         },
       });
-      if (!active) return;
+      if (confirmation.signal.aborted) return;
 
       const matchesReturnedAgreement =
         Boolean(expectedPayPalAgreementId) &&
@@ -132,7 +134,7 @@ export default function ThankYou() {
         try { sessionStorage.removeItem(CHECKOUT_ATTRIBUTION_KEY); sessionStorage.removeItem(CHECKOUT_SUBSCRIPTION_ID_KEY); } catch {}
       } else if (result.outcome === "failed" || result.outcome === "timeout") {
         const attribution = getMarketingAttribution();
-        trackPaywallEvent("purchase_failed", {
+        trackPaywallEvent("subscription_confirmation_unresolved", {
           source: checkoutAttribution?.source || "subscription_thank_you",
           outcome: result.outcome === "timeout" ? "verification_timeout" : "verification_error",
           upgrade_feature: checkoutAttribution?.feature || undefined,
@@ -148,9 +150,9 @@ export default function ThankYou() {
       confirmSubscription();
     }
     return () => {
-      active = false;
+      confirmation.abort();
     };
-  }, [checkoutId, subscriptionId, isSubscriptionCheckout, refetchSubscription]);
+  }, [checkoutId, subscriptionId, isSubscriptionCheckout, refetchSubscription, subscriptionCheckAttempt]);
 
   useEffect(() => {
     const processThankYou = async () => {
@@ -263,7 +265,10 @@ export default function ThankYou() {
           )}
           {(timedOut || failed) && (
             <div className="flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap sm:gap-4">
-              <Button size="lg" onClick={() => window.location.reload()}>Try again</Button>
+              <Button size="lg" onClick={() => {
+                setSubscriptionConfirmation("processing");
+                setSubscriptionCheckAttempt(attempt => attempt + 1);
+              }}>Check subscription status</Button>
               <Button size="lg" variant="outline" asChild>
                 <Link to={`/login?returnTo=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}`}>
                   Sign in to confirm access

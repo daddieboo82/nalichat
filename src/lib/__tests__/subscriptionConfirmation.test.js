@@ -32,6 +32,19 @@ describe("subscription confirmation polling", () => {
     expect(fetchStatus).toHaveBeenCalledTimes(3);
   });
 
+  it("stops requesting status if the return page leaves during a retry delay", async () => {
+    const controller = new AbortController();
+    const fetchStatus = vi.fn().mockResolvedValue({ hasPaidAccess: false });
+    const result = await pollForSubscriptionConfirmation({
+      fetchStatus,
+      delays: [0, 10, 20],
+      wait: async () => controller.abort(),
+      signal: controller.signal,
+    });
+    expect(result).toEqual({ outcome: "aborted" });
+    expect(fetchStatus).toHaveBeenCalledTimes(1);
+  });
+
   it("returns failure when every status check errors", async () => {
     const fetchStatus = vi.fn().mockRejectedValue(new Error("offline"));
 

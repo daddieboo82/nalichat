@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ThankYou from '@/pages/ThankYou';
@@ -68,7 +68,7 @@ describe('ThankYou purchase verification', () => {
     renderPage('/ThankYou?subscription=1');
 
     await waitFor(() => expect(trackPaywallEvent).toHaveBeenCalledWith(
-      'purchase_failed',
+      'subscription_confirmation_unresolved',
       expect.objectContaining({
         outcome: 'verification_timeout',
         source: 'studio_bounce',
@@ -88,6 +88,20 @@ describe('ThankYou purchase verification', () => {
     expect(screen.queryByRole('link', { name: 'Back to plans' })).toBeNull();
     expect(screen.getByText(/avoid a duplicate charge/)).toBeTruthy();
     expect(trackPaywallEvent).not.toHaveBeenCalledWith('purchase_completed', expect.anything());
+  });
+
+  it('rechecks an unresolved return in place without starting a payment', async () => {
+    pollForSubscriptionConfirmation
+      .mockResolvedValueOnce({ outcome: 'timeout' })
+      .mockResolvedValueOnce({
+        outcome: 'confirmed',
+        subscription: { hasPaidAccess: true, verifiedPayPalAgreementId: 'I-EXISTING' },
+      });
+    renderPage('/ThankYou?subscription=1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Check subscription status' }));
+    expect(await screen.findByText('Your paid plan is active')).toBeTruthy();
+    expect(pollForSubscriptionConfirmation).toHaveBeenCalledTimes(2);
+    expect(base44.functions.invoke).not.toHaveBeenCalled();
   });
 
   it('does not claim a new sale when the account is paid but checkout agreement evidence is missing', async () => {

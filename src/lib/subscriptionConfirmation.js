@@ -8,22 +8,27 @@ export async function pollForSubscriptionConfirmation({
   fetchStatus,
   delays = DEFAULT_DELAYS_MS,
   wait = delay,
+  signal,
 }) {
   let successfulChecks = 0;
   let lastError = null;
 
   for (const waitTime of delays) {
+    if (signal?.aborted) return { outcome: "aborted" };
     if (waitTime > 0) {
       await wait(waitTime);
     }
 
+    if (signal?.aborted) return { outcome: "aborted" };
     try {
       const subscription = await fetchStatus();
+      if (signal?.aborted) return { outcome: "aborted" };
       successfulChecks += 1;
       if (subscription?.hasPaidAccess === true) {
         return { outcome: "confirmed", subscription };
       }
     } catch (error) {
+      if (signal?.aborted) return { outcome: "aborted" };
       lastError = error;
     }
   }

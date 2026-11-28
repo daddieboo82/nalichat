@@ -113,6 +113,7 @@ export default function PricingPlans({
   const [checkoutCanceled, setCheckoutCanceled] = useState(false);
   const [checkoutRecoveryNeeded, setCheckoutRecoveryNeeded] = useState(false);
   const requestKeys = useRef(new Map());
+  const payPalActionInFlight = useRef(false);
   const variant = useMemo(
     () => variantOverride || assignPaywallVariant(user?.id),
     [user?.id, variantOverride],
@@ -121,6 +122,17 @@ export default function PricingPlans({
   const upgradeFeature = new URLSearchParams(location.search).get("feature");
   const upgradeSource = new URLSearchParams(location.search).get("source");
   const selectedBeforeSignup = new URLSearchParams(location.search).get("plan");
+  useEffect(() => {
+    const handlePageShow = event => {
+      if (!event.persisted) return;
+      payPalActionInFlight.current = false;
+      setResumingPayPal(false);
+      setStartingPlan(null);
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
+
   useEffect(() => {
     // Returning from registration should put the chosen paid plan in view.
     // Scrolling is navigation only; checkout still requires an explicit click.
@@ -203,7 +215,8 @@ export default function PricingPlans({
       navigate(`/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`);
       return;
     }
-    if (resumingPayPal || subscription.hasPaidAccess) return;
+    if (payPalActionInFlight.current || resumingPayPal || subscription.hasPaidAccess) return;
+    payPalActionInFlight.current = true;
     setResumingPayPal(true);
     try {
       trackPaywallEvent("paypal_approval_resume_click", { source: upgradeSource || "pricing" });
@@ -212,13 +225,14 @@ export default function PricingPlans({
       const message = String(error?.response?.data?.error || error?.data?.error || error?.message || "We could not resume your earlier PayPal approval.");
       if (/reconciliation|required|not found|could not be verified|review/i.test(message)) setCheckoutRecoveryNeeded(true);
       toast.error(message + " If the agreement cannot be verified, contact billing support before starting another checkout.");
+      payPalActionInFlight.current = false;
       setResumingPayPal(false);
     }
   };
 
   const startCheckout = async (planId) => {
     const sku = subscriptionSku(planId, period);
-    if (!sku || startingPlan) return;
+    if (!sku || startingPlan || payPalActionInFlight.current) return;
     trackPaywallEvent("paywall_tier_select", {
       variant,
       plan: planId,
@@ -272,6 +286,7 @@ export default function PricingPlans({
       return;
     }
 
+    payPalActionInFlight.current = true;
     setCheckoutCanceled(false);
     setCheckoutRecoveryNeeded(false);
     setStartingPlan(planId);
@@ -342,6 +357,7 @@ export default function PricingPlans({
         setCheckoutRecoveryNeeded(true);
       }
       toast.error(checkoutMessage || "Could not start checkout. Please try again.");
+      payPalActionInFlight.current = false;
       setStartingPlan(null);
     }
   };
@@ -422,7 +438,7 @@ export default function PricingPlans({
             <p>{appleIAP.available ? "An earlier approval is pending. Check your subscription in Settings." : "Your account has an unresolved PayPal checkout record. We must verify the earlier agreement before starting another subscription."}</p>
             {!appleIAP.available && isAuthenticated && (
               <>
-              <Button className="mt-3 min-h-11" onClick={resumePayPal} disabled={resumingPayPal}>
+              <Button className="mt-3 min-h-11" onClick={resumePayPal} disabled={resumingPayPal || Boolean(startingPlan)}>
                 {resumingPayPal && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
                 Continue existing PayPal approval
               </Button>
@@ -440,7 +456,7 @@ export default function PricingPlans({
             <p className="mt-2 text-sm text-muted-foreground">The previous checkout result could not be confirmed. You can check whether PayPal recognizes an earlier approval, or review billing in Settings. Neither action creates a new subscription.</p>
             <p className="mt-2 text-sm text-muted-foreground">Still blocked? <a className="font-semibold underline underline-offset-2" href="mailto:nalichat@nalichat.org?subject=NaliChat%20blocked%20PayPal%20checkout">Contact billing support for a checkout review</a>. Do not start another PayPal agreement until the earlier attempt is verified.</p>
             <div className="mt-3 flex flex-wrap justify-center gap-2">
-              <Button className="min-h-11" onClick={resumePayPal} disabled={resumingPayPal}>
+              <Button className="min-h-11" onClick={resumePayPal} disabled={resumingPayPal || Boolean(startingPlan)}>
                 {resumingPayPal && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
                 Continue PayPal approval
               </Button>

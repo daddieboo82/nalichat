@@ -2,6 +2,9 @@ import { useState, useEffect, useRef } from "react";
 import { captureMarketingAttribution, getMarketingAttribution } from "@/lib/adAttribution";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { creatorReferralLink } from "@/lib/creatorReferral";
+import { copyToClipboard } from "@/lib/clipboard";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   MessageSquare, Music, BarChart3, Sparkles,
@@ -404,6 +407,17 @@ export default function Home() {
                 <span className="min-w-0 flex-1"><span className="block text-sm font-bold">Resume Last Session</span><span className="block truncate text-xs text-muted-foreground">{recentSession.title}</span></span>
                 <ArrowRight className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
               </Link>}
+              {user.onboarding_completed === true && creatorReferralLink(user.id) && (
+                <section className="mx-auto mt-4 max-w-3xl rounded-xl border border-border bg-card/60 p-3">
+                  <p className="text-sm font-semibold">Invite a creator</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Share your personal registration link with a friend.</p>
+                  <Button variant="outline" className="mt-2 min-h-11 w-full sm:w-auto" onClick={async () => {
+                    const link = creatorReferralLink(user.id);
+                    if (await copyToClipboard(link)) toast.success("Referral link copied");
+                    else toast.error("Could not copy the referral link.");
+                  }}>Copy Referral Link</Button>
+                </section>
+              )}
               <div className="mx-auto mt-6 max-w-3xl" aria-label="NaliBase Central Plaza map">
                 <div className="flex items-center justify-center gap-2 text-[10px] font-black uppercase tracking-[0.22em] text-foreground/45">
                   <span className="h-px flex-1 bg-gradient-to-r from-transparent to-white/15" />

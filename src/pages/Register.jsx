@@ -9,6 +9,7 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import AuthLayout from "@/components/AuthLayout";
 import GoogleIcon from "@/components/GoogleIcon";
 import { toast } from "@/components/ui/use-toast";
+import { captureCreatorReferral } from "@/lib/creatorReferral";
 import { safeReturnTo } from "@/lib/authReturnTo";
 import { clearPersistedAuthTokens, markAuthActivity, persistAuthResult } from "@/lib/authSession";
 import { captureMarketingAttribution, getMarketingAttribution } from "@/lib/adAttribution";
@@ -84,6 +85,7 @@ export default function Register() {
 
   // Capture campaign parameters even when an ad links directly to /register.
   useEffect(() => {
+    captureCreatorReferral();
     captureMarketingAttribution();
     const attribution = getMarketingAttribution();
     trackPaywallEvent("registration_view", {

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
+import { readCreatorReferral, clearCreatorReferral } from "@/lib/creatorReferral";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -199,6 +200,22 @@ function OnboardingForm({ destination }) {
     try {
       if (!profileSaved) {
         trackProductEvent("onboarding_submit", { source: "profile_setup", user_id: submittingUserId, mode: displayNameOnly ? "name_only" : "full_form" });
+        const referrerId = readCreatorReferral();
+        if (referrerId && referrerId !== submittingUserId) {
+          // Referral attribution is optional. A failed or slow claim must not
+          // prevent the creator from completing their profile.
+          let timer;
+          try {
+            const claim = await Promise.race([
+              base44.functions.invoke("claimCreatorReferral", { referrerId }),
+              new Promise(resolve => { timer = setTimeout(() => resolve(null), 1500); }),
+            ]);
+            if (stillCurrentAttempt() && claim?.data?.success === true &&
+                claim.data.action === "claim_creator_referral" &&
+                claim.data.userId === submittingUserId) clearCreatorReferral(referrerId);
+          } catch {} finally { clearTimeout(timer); }
+          if (!stillCurrentAttempt()) return;
+        }
         const res = await base44.functions.invoke("completeOnboarding", {
           display_name: displayName,
           birthdate: displayNameOnly ? "" : form.birthdate,

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -40,6 +40,7 @@ export default function Register() {
   const returnDestination = safeReturnTo();
   const returnUrl = new URL(returnDestination, window.location.origin);
   const selectedPlan = returnUrl.pathname.toLowerCase() === "/pricing" ? returnUrl.searchParams.get("plan") : null;
+  const studioSignup = returnUrl.pathname.toLowerCase() === "/studio";
   const paidSignup = selectedPlan === "premium" || selectedPlan === "premium_plus";
   const selectedPlanLabel = selectedPlan === "premium_plus" ? "Premium Plus" : "Premium";
   const signupPlanContext = paidSignup ? { plan: selectedPlan, billing_period: returnUrl.searchParams.get("billing") === "annual" ? "annual" : "monthly" } : {};
@@ -58,6 +59,9 @@ export default function Register() {
   const [resending, setResending] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [codeExpired, setCodeExpired] = useState(false);
+  const [emailNotice, setEmailNotice] = useState("");
+  const requestLock = useRef(false);
+  const passwordInput = useRef(null);
 
   const markEmailRegistrationStarted = () => {
     if (emailStartedTracked) return;
@@ -97,11 +101,13 @@ export default function Register() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (requestLock.current || googleLoading || loading) return;
     setError("");
     if (password !== confirmPassword) {
       setError("Passwords do not match");
       return;
     }
+    requestLock.current = true;
     setLoading(true);
     const attribution = getMarketingAttribution();
     if (!emailStartedTracked) setEmailStartedTracked(true);
@@ -123,6 +129,9 @@ export default function Register() {
       setOtpCode("");
       setCodeExpired(false);
       setResendCooldown(30);
+      setEmailNotice("Check your inbox and spam folder. Use the newest code if you request another.");
+      setPassword("");
+      setConfirmPassword("");
       setShowOtp(true);
       trackProductEvent("registration_otp_sent", { source: "email" });
     } catch (err) {
@@ -144,9 +153,10 @@ export default function Register() {
       });
       setError(safeReason);
       if (safeReason === "That password does not meet the security requirements.") {
-        document.getElementById("password")?.focus();
+        passwordInput.current?.focus();
       }
     } finally {
+      requestLock.current = false;
       setLoading(false);
     }
   };
@@ -322,6 +332,8 @@ export default function Register() {
         title="Verify your email"
         subtitle={`We sent a code to ${email}`}
       >
+        <p className="mb-3 text-xs font-semibold text-primary">Step 2 of 2 · Email verification</p>
+        {emailNotice && <p className="mb-4 text-sm leading-relaxed text-muted-foreground">{emailNotice}</p>}
         {error && (
           <div role="alert" className="mb-4 rounded-2xl border border-destructive/20 bg-destructive/10 p-3.5 text-sm leading-relaxed text-destructive">
             {error}
@@ -397,7 +409,7 @@ export default function Register() {
   return (
     <AuthLayout
       icon={UserPlus}
-      title={paidSignup ? `Create your account for ${selectedPlanLabel}` : "Join NaliBase free"}
+      title={paidSignup ? `Create your account for ${selectedPlanLabel}` : studioSignup ? "Create your Studio account" : "Join NaliBase free"}
       subtitle={paidSignup ? "Verify your email to return to your selected plan. You can decide whether to subscribe there." : isNativeIos ? "Create your account with email. No payment required." : "No payment required."}
       footer={
         <>
@@ -408,6 +420,8 @@ export default function Register() {
         </>
       }
     >
+      <p className="mb-3 text-xs font-semibold text-primary">Step 1 of 2 · Create account</p>
+      {studioSignup && <p className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm leading-relaxed">Create your account and finish setup to open NaliStudio. No payment is required to register.</p>}
       {!isNativeIos && <Button
         variant="outline"
         className="ui-hover mb-3 h-14 w-full rounded-xl bg-white text-sm font-bold text-black shadow-lg hover:bg-white/90"
@@ -439,7 +453,7 @@ export default function Register() {
       </div>}
 
       {error && (
-        <div className="mb-4 rounded-2xl border border-destructive/20 bg-destructive/10 p-3.5 text-sm leading-relaxed text-destructive">
+        <div role="alert" className="mb-4 rounded-2xl border border-destructive/20 bg-destructive/10 p-3.5 text-sm leading-relaxed text-destructive">
           {error}
         </div>
       )}
@@ -472,6 +486,7 @@ export default function Register() {
             <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
             <Input
               id="password"
+              ref={passwordInput}
               name="password"
               autoCapitalize="none"
               spellCheck={false}
@@ -521,7 +536,7 @@ export default function Register() {
             {confirmPassword === password ? "Passwords match." : "Passwords do not match yet."}
           </p>}
         </div>
-        <Button type="submit" className="ui-hover h-12 w-full rounded-xl font-semibold shadow-lg shadow-primary/10" disabled={loading}>
+        <Button type="submit" className="ui-hover h-12 w-full rounded-xl font-semibold shadow-lg shadow-primary/10" disabled={loading || googleLoading}>
           {loading ? (
             <>
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
@@ -538,6 +553,7 @@ export default function Register() {
           const normalizedEmail = email.trim().toLowerCase();
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
             setError("Enter the email address where your verification code was sent.");
+            document.getElementById("email")?.focus();
             return;
           }
           setEmail(normalizedEmail);
@@ -547,6 +563,9 @@ export default function Register() {
           // No new registration request is made. PayPal billing is not involved.
           // The code still must pass Base44's standard OTP verification.
           setResendCooldown(0);
+          setEmailNotice("Enter the code you already received, or request a new one below.");
+          setPassword("");
+          setConfirmPassword("");
           setShowOtp(true);
         }}
         disabled={loading || googleLoading}

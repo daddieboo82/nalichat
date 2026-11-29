@@ -133,6 +133,9 @@ function OnboardingForm() {
     setFieldError(null);
     setSetupError("");
     const submittingUserId = user?.id;
+    // Auth refresh can render the completed-account redirect before this async
+    // handler resumes. Capture the validated destination before either path runs.
+    const destination = destinationAfterSetup();
     if (!submittingUserId || formOwnerId !== submittingUserId) {
       toast.error("Your account changed. Please wait for setup to reload.");
       return;
@@ -214,7 +217,6 @@ function OnboardingForm() {
       // SPA navigation — the auth state is already refreshed in React context
       // (checkUserAuth confirmed onboarding_completed), so a full page reload
       // would just re-download JS and re-run the auth probe for nothing.
-      const destination = destinationAfterSetup();
       navigate(destination, {
         replace: true,
         state: destination === "/" ? { setupCompletedBy: submittingUserId } : undefined,

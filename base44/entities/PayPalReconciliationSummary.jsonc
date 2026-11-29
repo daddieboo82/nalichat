@@ -1,0 +1,95 @@
+{
+  "name": "PayPalReconciliationSummary",
+  "type": "object",
+  "properties": {
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "completed",
+        "failed"
+      ]
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "scheduled",
+        "admin"
+      ]
+    },
+    "finished_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "checked": {
+      "type": "number",
+      "minimum": 0
+    },
+    "updated": {
+      "type": "number",
+      "minimum": 0
+    },
+    "activated": {
+      "type": "number",
+      "minimum": 0
+    },
+    "awaiting_approval": {
+      "type": "number",
+      "minimum": 0
+    },
+    "lookup_failed": {
+      "type": "number",
+      "minimum": 0
+    },
+    "not_found": {
+      "type": "number",
+      "minimum": 0
+    },
+    "identity_review": {
+      "type": "number",
+      "minimum": 0
+    },
+    "check_failed": {
+      "type": "number",
+      "minimum": 0
+    },
+    "missing_id": {
+      "type": "number",
+      "minimum": 0
+    },
+    "other_unchanged": {
+      "type": "number",
+      "minimum": 0
+    },
+    "payment_observed": {
+      "type": "number",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "outcome",
+    "source",
+    "finished_at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

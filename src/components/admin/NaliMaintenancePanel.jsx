@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import PayPalReconciliationHistory from "@/components/admin/PayPalReconciliationHistory";
 import PremiumConversionScorecard from "@/components/admin/PremiumConversionScorecard";
 import RegisteredUserDirectory from "@/components/admin/RegisteredUserDirectory";
 import PayPalDonationAudit from "@/components/admin/PayPalDonationAudit";
@@ -167,6 +168,7 @@ export default function NaliMaintenancePanel() {
       <RegisteredUserDirectory />
       <PayPalDonationAudit />
       <PremiumConversionScorecard />
+      <PayPalReconciliationHistory />
 
       <div className="flex flex-wrap gap-3 mb-4">
         <Button

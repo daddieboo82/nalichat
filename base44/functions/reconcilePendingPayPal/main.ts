@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.48';
 import { secrets } from 'base44:runtime';
+import { summarizeReconciliation } from '../../shared/paypalReconciliationSummary.ts';
 import { validWorkflowKey } from '../../shared/workflowAuth.ts';
 import { paypalPeriodEndForStatus, resolvePayPalSubscriptionStatus } from '../../shared/paypalSubscription.ts';
 
@@ -37,6 +38,14 @@ function localStatus(remoteStatus: unknown) {
 }
 
 Deno.serve(async (req) => {
+  let summaryEntity: any = null;
+  let source = 'scheduled';
+  const started = Date.now();
+  const saveSummary = async (outcome: string, counts: Record<string, unknown> = {}) => {
+    if (!summaryEntity) return false;
+    try { await summaryEntity.create({ outcome, source, finished_at: new Date().toISOString(), ...counts }); return true; }
+    catch { console.warn('PayPal reconciliation summary write failed'); return false; }
+  };
   try {
     if (req.method !== 'POST') return Response.json({ error: 'Method not allowed' }, { status: 405 });
     const base44 = createClientFromRequest(req);
@@ -47,6 +56,8 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Forbidden' }, { status: 403 });
     }
 
+    source = workflowAuthorized ? 'scheduled' : 'admin';
+    summaryEntity = base44.asServiceRole.entities.PayPalReconciliationSummary;
     const token = await accessToken();
     const pending = await base44.asServiceRole.entities.Subscription.filter(
       { provider: 'paypal', status: 'pending' },
@@ -58,7 +69,7 @@ Deno.serve(async (req) => {
     for (const subscription of pending) {
       const subscriptionId = String(subscription.subscription_id || '');
       try {
-      if (!subscriptionId) continue;
+      if (!subscriptionId) { results.push({ result: 'missing_agreement_id' }); continue; }
       const response = await fetch(
         apiBase() + '/v1/billing/subscriptions/' + encodeURIComponent(subscriptionId),
         { headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' } },
@@ -88,7 +99,7 @@ Deno.serve(async (req) => {
       const remoteStatus = await resolvePayPalSubscriptionStatus(apiBase(), token, subscriptionId, remote);
       const status = localStatus(remoteStatus);
       if (!status) {
-        results.push({ subscriptionId, result: 'unchanged', paypalStatus: remoteStatus || remote?.status || null });
+        results.push({ subscriptionId, result: 'unchanged', paypalStatus: remoteStatus || remote?.status || null, paymentObserved: Boolean(remote?.billing_info?.last_payment?.time) });
         continue;
       }
 
@@ -97,7 +108,7 @@ Deno.serve(async (req) => {
       if (periodEnd !== undefined) update.current_period_end = periodEnd;
       if (status === 'canceled') update.cancel_at_period_end = false;
       await base44.asServiceRole.entities.Subscription.update(subscription.id, update);
-      results.push({ subscriptionId, result: 'updated', status, paypalStatus: remote?.status || null });
+      results.push({ subscriptionId, result: 'updated', status, paypalStatus: remote?.status || null, paymentObserved: Boolean(remote?.billing_info?.last_payment?.time) });
       } catch (error) {
         // A transient PayPal failure or a single record-update error must not
         // abort reconciliation for the remaining pending agreements.
@@ -109,14 +120,19 @@ Deno.serve(async (req) => {
       }
     }
 
+    const summary = summarizeReconciliation(pending.length, results);
+    const summaryRecorded = await saveSummary('completed', summary);
+    console.info('PayPal reconciliation aggregate', { ...summary, summaryRecorded, durationMs: Date.now() - started });
     return Response.json({
       success: true,
+      summaryRecorded,
       action: 'reconcile_pending_paypal',
       checked: pending.length,
       updated: results.filter((x) => x.result === 'updated').length,
       results,
     });
   } catch (error) {
+    await saveSummary('failed');
     console.error('reconcilePendingPayPal error', error);
     return Response.json({ error: 'PayPal reconciliation failed' }, { status: 500 });
   }

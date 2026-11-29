@@ -186,6 +186,14 @@ describe('auth and onboarding flows', () => {
     expect(screen.getByText(/Create your account with email/)).toBeTruthy();
   });
 
+  it('shows live password recommendations without inventing a mandatory server policy', async () => {
+    renderInRouter(<Register />);
+    expect(screen.getByText('Recommended password checklist')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'ExampleStrong!42' } });
+    expect(screen.getAllByText('Met:')).toHaveLength(4);
+    expect(screen.queryByText('Not yet met:')).toBeNull();
+  });
+
   it('blocks registration when passwords do not match', async () => {
     renderInRouter(<Register />);
 
@@ -232,7 +240,7 @@ describe('auth and onboarding flows', () => {
 
     await screen.findByRole('alert');
     expect(screen.getByRole('button', { name: 'Verify' }).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Resend code' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Get a new verification code' }));
     await screen.findByRole('button', { name: 'Resend in 30s' });
     expect(mockBase44.auth.resendOtp).toHaveBeenCalledWith('new@example.com');
     expect(screen.getByText('We sent a code to new@example.com')).toBeTruthy();

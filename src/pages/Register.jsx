@@ -26,6 +26,12 @@ import {
 } from "@/lib/authErrorMessages";
 
 const PASSWORD_GUIDANCE_LENGTH = 12;
+const passwordRecommendations = (password) => [
+  { label: `At least ${PASSWORD_GUIDANCE_LENGTH} characters`, met: password.length >= PASSWORD_GUIDANCE_LENGTH },
+  { label: "Uppercase and lowercase letters", met: /[A-Z]/.test(password) && /[a-z]/.test(password) },
+  { label: "A number", met: /[0-9]/.test(password) },
+  { label: "A symbol", met: /[^\p{L}\p{N}\s]/u.test(password) },
+];
 
 export default function Register() {
   const isNativeIos = typeof window !== "undefined" && window.Capacitor?.isNativePlatform?.() && window.Capacitor?.getPlatform?.() === "ios";
@@ -118,6 +124,7 @@ export default function Register() {
       setCodeExpired(false);
       setResendCooldown(30);
       setShowOtp(true);
+      trackProductEvent("registration_otp_sent", { source: "email" });
     } catch (err) {
       const safeReason = registrationErrorMessage(err);
       const httpStatus = authenticationHttpStatus(err);
@@ -136,6 +143,9 @@ export default function Register() {
         google_ads_click: Boolean(attribution?.gclid || attribution?.gbraid || attribution?.wbraid),
       });
       setError(safeReason);
+      if (safeReason === "That password does not meet the security requirements.") {
+        document.getElementById("password")?.focus();
+      }
     } finally {
       setLoading(false);
     }
@@ -149,6 +159,7 @@ export default function Register() {
       const normalizedEmail = email.trim().toLowerCase();
       const normalizedOtp = otpCode.trim();
       const result = await base44.auth.verifyOtp({ email: normalizedEmail, otpCode: normalizedOtp });
+      trackProductEvent("registration_otp_verified", { source: "email_otp" });
       // Two-factor accounts finish the second step before any redirect.
       if (result?.mfa_required) {
         setMfaChallenge(result);
@@ -322,6 +333,7 @@ export default function Register() {
               maxLength={6}
               aria-label="6-digit verification code"
               inputMode="numeric"
+              disabled={loading || resending || codeExpired}
               value={otpCode}
               onChange={setOtpCode}
               autoFocus
@@ -359,7 +371,7 @@ export default function Register() {
           disabled={resendCooldown > 0 || loading || resending}
           className="mt-3 min-h-11 w-full rounded-xl"
         >
-          {resending ? "Sending…" : resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend code"}
+          {resending ? "Sending…" : resendCooldown > 0 ? `Resend in ${resendCooldown}s` : codeExpired ? "Get a new verification code" : "Resend code"}
         </Button>
         <p className="mt-2 text-center text-xs leading-relaxed text-muted-foreground">
           Codes expire. If your code has expired, request a new one above and enter the newest code.
@@ -439,8 +451,9 @@ export default function Register() {
             <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
             <Input
               id="email"
+              name="email"
               type="email"
-              autoComplete="email"
+              autoComplete="username"
               autoCapitalize="none"
               spellCheck={false}
               aria-describedby="registration-email-hint"
@@ -459,6 +472,9 @@ export default function Register() {
             <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
             <Input
               id="password"
+              name="password"
+              autoCapitalize="none"
+              spellCheck={false}
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
               placeholder="••••••••"
@@ -469,11 +485,13 @@ export default function Register() {
               required
             />
           </div>
-          <p id="registration-password-guidance" className="text-xs leading-relaxed text-muted-foreground" aria-live="polite">
-            {password.length >= PASSWORD_GUIDANCE_LENGTH
-              ? "Recommended length met. Use a password you haven’t used elsewhere."
-              : `Aim for at least ${PASSWORD_GUIDANCE_LENGTH} characters. Mix upper- and lowercase letters, numbers, and symbols.`}
-          </p>
+          <div id="registration-password-guidance" className="rounded-xl border border-border/70 p-3 text-xs leading-relaxed text-muted-foreground">
+            <p className="font-semibold text-foreground">Recommended password checklist</p>
+            <ul className="mt-2 grid gap-1 sm:grid-cols-2" aria-live="polite">
+              {passwordRecommendations(password).map(({ label, met }) => <li key={label} className={met ? "text-accent" : "text-muted-foreground"}><span aria-hidden="true">{met ? "✓" : "○"} </span><span className="sr-only">{met ? "Met: " : "Not yet met: "}</span>{label}</li>)}
+            </ul>
+            <p className="mt-2">Use a unique password or your password manager. The server checks whether it meets the security policy.</p>
+          </div>
           <button type="button" onClick={() => setShowPassword((value) => !value)} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-primary/40" aria-pressed={showPassword}>
             {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
             {showPassword ? "Hide passwords" : "Show passwords"}
@@ -485,6 +503,9 @@ export default function Register() {
             <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
             <Input
               id="confirm"
+              name="confirmPassword"
+              autoCapitalize="none"
+              spellCheck={false}
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
               placeholder="••••••••"

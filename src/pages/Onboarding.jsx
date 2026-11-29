@@ -33,16 +33,19 @@ function destinationAfterSetup() {
 
 export default function Onboarding() {
   const { user, isAuthenticated } = useAuth();
+  // Freeze the validated destination for this mounted setup route. React may
+  // render the completed-account redirect while the history URL is changing.
+  const destination = useRef(destinationAfterSetup()).current;
   if (isAuthenticated && user?.id && user.onboarding_completed === true) {
-    return <Navigate to={destinationAfterSetup()} replace />;
+    return <Navigate to={destination} replace />;
   }
-  return <OnboardingForm />;
+  return <OnboardingForm destination={destination} />;
 }
 
-function OnboardingForm() {
+function OnboardingForm({ destination }) {
   const { user, checkUserAuth, isAuthenticated } = useAuth();
   const navigate = useNavigate();
-  const studioDestination = /^\/studio\/*$/i.test(new URL(destinationAfterSetup(), window.location.origin).pathname);
+  const studioDestination = /^\/studio\/*$/i.test(new URL(destination, window.location.origin).pathname);
   
   const [form, setForm] = useState({
     display_name: "",
@@ -133,9 +136,7 @@ function OnboardingForm() {
     setFieldError(null);
     setSetupError("");
     const submittingUserId = user?.id;
-    // Auth refresh can render the completed-account redirect before this async
-    // handler resumes. Capture the validated destination before either path runs.
-    const destination = destinationAfterSetup();
+
     if (!submittingUserId || formOwnerId !== submittingUserId) {
       toast.error("Your account changed. Please wait for setup to reload.");
       return;

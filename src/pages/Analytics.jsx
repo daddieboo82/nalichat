@@ -10,6 +10,7 @@ import { motion } from "framer-motion";
 import { getLikeCount } from "@/lib/engagement";
 import { useAuth } from "@/lib/AuthContext";
 import { onboardingStages, onboardingValidationReasons, summarizeOnboardingProgress } from "@/lib/onboardingProgress";
+import { summarizeStudioActivation } from "@/lib/studioActivationSummary";
 import { summarizeVisitorRetention } from "@/lib/visitorRetentionSummary";
 
 async function listAllFunnelEvents() {
@@ -94,6 +95,7 @@ export default function Analytics() {
     ];
   }, [filteredFunnelEvents]);
 
+  const recordingDiagnostics = React.useMemo(() => summarizeStudioActivation(filteredFunnelEvents), [filteredFunnelEvents]);
   const studioActivation = React.useMemo(() => {
     const countUnique = (name) => new Set(
       filteredFunnelEvents.filter(e => e.event_name === name).map(e => e.user_id || e.session_id || e.id)
@@ -778,6 +780,13 @@ export default function Analytics() {
                       <p className="mt-1 text-xs text-muted-foreground">{index === 0 ? "Baseline" : `${step.rate}% of Studio openers`}</p>
                     </div>
                   ))}
+                </div>
+                <div className="mt-3 space-y-2 rounded-2xl border border-border/60 p-3 text-xs">
+                  <p className="font-semibold">Recording diagnostics</p>
+                  {[["Microphone requests", "studio_mic_requested"], ["Recording starts", "studio_mic_started"], ["Microphone failures", "studio_mic_failed"], ["Capture failures", "studio_capture_failed"]].map(([label, key]) => <div key={key} className="flex justify-between gap-2"><span>{label}</span><strong>{recordingDiagnostics.counts[key]}</strong></div>)}
+                  {Object.entries(recordingDiagnostics.failures).map(([reason, count]) => <div key={reason} className="flex justify-between gap-2 text-muted-foreground"><span>{reason.replaceAll("_", " ")}</span><span>{count}</span></div>)}
+                  <p>Median signup to first recording: <strong>{recordingDiagnostics.medianMinutes === null ? "Insufficient matched data" : `${recordingDiagnostics.medianMinutes.toFixed(1)} min`}</strong></p>
+                  <p className="text-muted-foreground">{recordingDiagnostics.matchedAccounts} matched accounts in the selected period. Diagnostic counts are events, not unique users.</p>
                 </div>
               </div>
             </div>

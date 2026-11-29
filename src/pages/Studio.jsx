@@ -2070,6 +2070,7 @@ export default function Studio() {
           });
           if (historyEpochRef.current === stoppedSessionEpoch) {
             setRecordingStartTime(null);
+            if (captureHadMicTrack) trackProductEvent("studio_capture_failed", { user_id: trainingOwner || "", source: "studio", reason: "empty_capture" });
             toast.error("No audio was captured. Please check your microphone and try again.");
           }
           return;
@@ -2215,6 +2216,7 @@ export default function Studio() {
               });
             });
             setRecordingStartTime(null);
+            if (captureHadMicTrack) trackProductEvent("studio_capture_failed", { user_id: trainingOwner || "", source: "studio", reason: "finalization_failed" });
             toast.error("Recording could not be finalized. Your existing tracks were preserved.");
           }
         } finally {
@@ -2408,6 +2410,8 @@ export default function Studio() {
       const startupToken = ++microphoneStartupRef.current.token;
       const startupEpoch = historyEpochRef.current;
       microphoneStartupRef.current.pending = true;
+      const captureAnalytics = { user_id: user?.id || "", source: "studio", device_type: isMobile ? "mobile" : "desktop" };
+      trackProductEvent("studio_mic_requested", captureAnalytics);
       let startupStream = null;
       let startupContext = null;
       let startupRecorder = null;
@@ -2629,6 +2633,7 @@ export default function Studio() {
         setIsRecording(true);
         setRecordingStartTime(captureStartTime);
         setActivity(hasArmedMidi && midiRecordingRef.current ? "Recording Audio + MIDI 🎙️🎹" : "Recording 🎙️");
+        trackProductEvent("studio_mic_started", captureAnalytics);
         toast.success(hasArmedMidi && midiRecordingRef.current ? "Audio + MIDI recording started" : "Recording started (Mic active)");
         sounds.recStart();
       } catch (err) {
@@ -2666,6 +2671,8 @@ export default function Studio() {
           recordingStartRealRef.current = null;
           setIsRecording(false);
           setRecordingStartTime(null);
+          const reason = startupStream ? "recorder_initialization" : ["NotAllowedError", "PermissionDeniedError", "SecurityError"].includes(err?.name) ? "permission_denied" : ["NotFoundError", "DevicesNotFoundError"].includes(err?.name) ? "no_microphone" : err?.name === "NotSupportedError" ? "unsupported" : "device_unavailable";
+          trackProductEvent("studio_mic_failed", { ...captureAnalytics, reason });
           console.error("Studio recording startup failed", err);
           toast.error(startupStream
             ? "Recording couldn't start. Your microphone was released; please try again."

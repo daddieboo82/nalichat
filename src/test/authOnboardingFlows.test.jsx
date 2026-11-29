@@ -523,6 +523,7 @@ describe('auth and onboarding flows', () => {
   });
 
   it.each([
+    ['/studio', '/studio'],
     ['/pricing?plan=premium&billing=monthly', '/pricing?plan=premium&billing=monthly'],
     ['/pricing?plan=premium_plus&billing=annual', '/pricing?plan=premium_plus&billing=annual'],
     ['https://evil.example/checkout', '/'],
@@ -544,7 +545,8 @@ describe('auth and onboarding flows', () => {
       return <output data-testid="destination">{location.pathname + location.search}</output>;
     }
     renderInRouter(<><Onboarding /><Destination /></>, ['/onboarding']);
-    fireEvent.click(screen.getByRole('button', { name: 'Enter NaliBase' }));
+    if (expected === '/studio') expect(screen.getByText('One last step before Studio')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: expected === '/studio' ? 'Enter Studio' : 'Enter NaliBase' }));
     await waitFor(() => expect(screen.getByTestId('destination').textContent).toBe(expected));
     window.history.replaceState({}, '', '/');
   });

@@ -42,6 +42,7 @@ export default function Onboarding() {
 function OnboardingForm() {
   const { user, checkUserAuth, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const studioDestination = /^\/studio\/*$/i.test(new URL(destinationAfterSetup(), window.location.origin).pathname);
   
   const [form, setForm] = useState({
     display_name: "",
@@ -66,8 +67,8 @@ function OnboardingForm() {
 
   useEffect(() => {
     if (!user?.id || user.onboarding_completed === true) return;
-    trackProductEvent("onboarding_view", { source: "profile_setup", user_id: user.id });
-  }, [user?.id, user?.onboarding_completed]);
+    trackProductEvent("onboarding_view", { source: "profile_setup", user_id: user.id, destination: studioDestination ? "studio" : "other" });
+  }, [user?.id, user?.onboarding_completed, studioDestination]);
 
   const markOnboardingInteraction = () => {
     if (onboardingInteractionTracked) return;
@@ -207,6 +208,7 @@ function OnboardingForm() {
       trackProductEvent("onboarding_complete", {
         user_id: submittingUserId,
         source: "profile_setup",
+        destination: studioDestination ? "studio" : "other",
       });
 
       // SPA navigation — the auth state is already refreshed in React context
@@ -257,7 +259,7 @@ function OnboardingForm() {
       {setupError && <p className="text-sm text-destructive" role="alert">{setupError}</p>}
       <Button type="submit" disabled={loading} className="ui-hover min-h-12 w-full rounded-xl font-semibold shadow-lg shadow-primary/15" size="lg">
         {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
-        {loading ? "Continuing..." : profileSaved ? "Continue" : "Enter NaliBase"}
+        {loading ? "Continuing..." : profileSaved ? "Continue" : studioDestination ? "Enter Studio" : "Enter NaliBase"}
       </Button>
     </>
   );
@@ -271,12 +273,12 @@ function OnboardingForm() {
             <Music className="h-5 w-5 text-primary" />
           </div>
           <div>
-            <p className="font-heading font-bold text-lg leading-tight">Welcome to NaliBase</p>
-            <p className="text-xs text-muted-foreground">Use your display name to finish setup and enter the NaliBase Plaza. You can add profile details later.</p>
+            <p className="font-heading font-bold text-lg leading-tight">{studioDestination ? "One last step before Studio" : "Welcome to NaliBase"}</p>
+            <p className="text-xs text-muted-foreground">{studioDestination ? "Choose your display name to start creating. Add other profile details whenever you like." : "Use your display name to finish setup and enter the NaliBase Plaza. You can add profile details later."}</p>
           </div>
         </div>
 
-        <OnboardingNaliGuide />
+        {!studioDestination && <OnboardingNaliGuide />}
 
         {returningToSetup && (
           <p className="mb-4 rounded-xl border border-primary/25 bg-primary/10 px-3 py-2 text-sm">
@@ -373,6 +375,7 @@ function OnboardingForm() {
             </div>
           </div>
           {detailsVisible && submitSection}
+          {studioDestination && <OnboardingNaliGuide />}
           {validationRecovery && (
             <div role="alert" className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
               <p>Profile details were not accepted. You can try again with only your required display name. Optional information will not be saved in that attempt.</p>

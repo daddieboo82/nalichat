@@ -34,25 +34,27 @@ Deno.serve(async (req: Request) => {
     const results = [];
     for (const row of rows) {
       let status = 'review_required';
+      let reason = 'verification_unavailable';
       try {
         if (row.subscription_id && row.paypal_plan_id && row.sku && row.paypal_environment === env) {
           const response = await fetch(api + '/v1/billing/subscriptions/' + encodeURIComponent(row.subscription_id), {
             headers: { Authorization: 'Bearer ' + token.access_token, Accept: 'application/json' },
           });
+          if (response.status === 404) reason = 'agreement_not_found';
           if (response.ok) {
             const remote = await response.json();
             if (remote?.id === row.subscription_id && remote?.plan_id === row.paypal_plan_id &&
                 remote?.custom_id === user.id + ':' + row.sku) {
               const state = String(remote.status || '').toUpperCase();
               if (['APPROVAL_PENDING', 'APPROVED', 'ACTIVE', 'CANCELLED', 'EXPIRED', 'SUSPENDED'].includes(state))
-                status = state.toLowerCase();
+                { status = state.toLowerCase(); reason = 'verified'; }
             }
           }
         }
       } catch {
         // Unknown provider result is never interpreted as a canceled agreement.
       }
-      results.push({ status });
+      results.push({ status, reason });
     }
     return Response.json({ success: true, action: 'get_my_pending_paypal_status',
       userId: user.id, total: rows.length, results,

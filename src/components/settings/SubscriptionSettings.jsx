@@ -36,6 +36,7 @@ export default function SubscriptionSettings() {
   const [resumingApproval, setResumingApproval] = useState(false);
   const [checkingPending, setCheckingPending] = useState(false);
   const [pendingReview, setPendingReview] = useState(null);
+  const [pendingFailure, setPendingFailure] = useState(null);
   const [paypalReceipt, setPaypalReceipt] = useState(null);
   const [refreshingBilling, setRefreshingBilling] = useState(false);
   const review = pendingReview?.userId === user?.id ? pendingReview : null;
@@ -75,6 +76,7 @@ export default function SubscriptionSettings() {
     if (checkingPending || resumingApproval || refreshingBilling || !user?.id || !subscription.hasPending) return;
     setCheckingPending(true);
     setPendingReview(null);
+    setPendingFailure(null);
     try {
       const response = await base44.functions.invoke("getMyPendingPayPalStatus", {});
       const payload = response?.data ?? response;
@@ -86,6 +88,7 @@ export default function SubscriptionSettings() {
       setPendingReview(payload);
       trackPaywallEvent("paypal_recovery_status_checked", { source: "settings", outcome: "status_checked" }, user.id);
     } catch (err) {
+      setPendingFailure({ userId: user.id });
       trackPaywallEvent("paypal_recovery_status_failed", { source: "settings", outcome: "verification_error" }, user.id);
       toast.error(err?.response?.data?.error || err?.message || "PayPal status review is unavailable.");
     } finally {
@@ -103,6 +106,7 @@ export default function SubscriptionSettings() {
       trackPaywallEvent("paypal_approval_resume_click", { source: "settings" }, user.id);
       await resumePendingPayPalApproval({ expectedUserId: user.id, source: "settings" });
     } catch (err) {
+      setPendingFailure({ userId: user.id });
       trackPaywallEvent("paypal_approval_resume_failed", { source: "settings", outcome: "recovery_failed" }, user.id);
       toast.error(err?.response?.data?.error || err?.message ||
         "The earlier PayPal approval could not be verified. Contact billing support before starting another subscription.");
@@ -229,11 +233,15 @@ export default function SubscriptionSettings() {
               {refreshingBilling ? "Verifying subscription..." : statuses.some((status) => status === "active" || status === "approved") ? "Verify subscription access" : "Refresh billing eligibility"}
             </Button>}
           </div>
+          {pendingFailure?.userId === user?.id && (
+            <p role="alert" className="rounded-lg border border-amber-500/30 p-3 text-sm">We could not verify the earlier agreement. Your billing status has not been confirmed. Check existing PayPal agreements again or contact billing support; do not start another payment.</p>
+          )}
           {review && (
             <div className="space-y-1 text-sm" aria-live="polite">
               <p>Earlier agreements checked: {review.total}</p>
               <p>PayPal reported: {review.results.map((result) => String(result.status).replaceAll("_", " ")).join(", ") || "none"}.</p>
               <p>{canResume ? "Continue your existing approval on PayPal." : canRefresh ? "Refresh your subscription to check the latest verified access and billing eligibility." : "Your agreements need billing support review before another checkout. Do not start a new payment."}</p>
+              {review.results.some(result => result.reason === "agreement_not_found") && <p className="font-medium">PayPal could not locate an earlier agreement under the current billing account. This does not prove it was canceled or unpaid. Billing support must review it before another checkout.</p>}
               <p className="text-muted-foreground">This check does not confirm payment or change billing. Approved or active agreements still require subscription verification.</p>
             </div>
           )}

@@ -255,7 +255,7 @@ Deno.serve(async (req) => {
     }
     const expectedHost = (secrets.get('PAYPAL_ENVIRONMENT') || 'live').toLowerCase() === 'sandbox'
       ? 'www.sandbox.paypal.com' : 'www.paypal.com';
-    if (!data.id || verifiedApproval.protocol !== 'https:' || verifiedApproval.hostname !== expectedHost) {
+    if (typeof data?.id !== 'string' || !/^I-[A-Za-z0-9-]+$/.test(data.id) || verifiedApproval.protocol !== 'https:' || verifiedApproval.hostname !== expectedHost) {
       return Response.json({ error: 'PayPal approval identity could not be validated; check billing before retrying' }, { status: 502 });
     }
 
@@ -286,6 +286,39 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Preserve the local agreement and durable claim before checking provider
+    // visibility. Never create another agreement if this read fails.
+    checkoutStage = 'verify_created_subscription';
+    let verifiedRemote: any = null;
+    let verificationStatus = 0;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const verification = await fetch(apiBase() + '/v1/billing/subscriptions/' + encodeURIComponent(data.id), {
+        headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+        signal: AbortSignal.timeout(5000),
+      });
+      verificationStatus = verification.status;
+      if (verification.ok) {
+        verifiedRemote = await verification.json();
+        break;
+      }
+      // Briefly tolerate provider read-after-write lag, without retrying creation.
+      if (verification.status !== 404 || attempt === 2) break;
+      await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
+    }
+    const identityVerified = verifiedRemote?.id === data.id &&
+      verifiedRemote?.plan_id === planId &&
+      verifiedRemote?.custom_id === user.id + ':' + sku;
+    if (!identityVerified || verifiedRemote?.status !== 'APPROVAL_PENDING') {
+      console.warn('PayPal created agreement verification failed', {
+        httpStatus: verificationStatus,
+        reason: !verifiedRemote ? 'lookup_failed' : !identityVerified ? 'identity_mismatch' : 'unexpected_status',
+      });
+      return Response.json({
+        error: 'PayPal checkout could not be confirmed. Check billing before retrying.',
+        code: 'PAYPAL_CHECKOUT_UNCERTAIN',
+      }, { status: 503 });
+    }
+    console.info('PayPal created agreement verified', { httpStatus: verificationStatus });
     return Response.json({
       success: true,
       action: 'create_paypal_subscription',
@@ -298,7 +331,7 @@ Deno.serve(async (req) => {
     console.error('PayPal checkout error at stage', checkoutStage, error);
     // Do not retry an uncertain PayPal creation automatically: the provider
     // may have created a recurring agreement even when the response was lost.
-    const providerMayHaveCreatedAgreement = checkoutStage === 'paypal_create_subscription' || checkoutStage === 'persist_pending_subscription';
+    const providerMayHaveCreatedAgreement = checkoutStage === 'paypal_create_subscription' || checkoutStage === 'persist_pending_subscription' || checkoutStage === 'verify_created_subscription';
     return Response.json({
       error: providerMayHaveCreatedAgreement
         ? 'PayPal checkout could not be confirmed. Check billing before retrying.'

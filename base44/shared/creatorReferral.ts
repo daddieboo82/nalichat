@@ -21,3 +21,28 @@ export async function claimReferral(entities: any, user: any, inviter: any, now 
     throw error;
   }
 }
+
+export async function summarizeCreatorReferrals(entities: any, ownerId: string) {
+  const counts = { attributed: 0, onboarded: 0, activated: 0 };
+  const seen = new Set<string>();
+  const pageSize = 100;
+  for (let skip = 0; ; skip += pageSize) {
+    const rows = await entities.CreatorReferral.filter({referrer_id: ownerId}, 'id', pageSize, skip);
+    if (!Array.isArray(rows)) throw new Error('Invalid referral response');
+    for (const row of rows) {
+      if (row.referrer_id !== ownerId || !isBase44EntityId(row.referred_id) ||
+          row.referred_id === ownerId || seen.has(row.referred_id)) continue;
+      seen.add(row.referred_id);
+      const member = await entities.User.get(row.referred_id);
+      if (!member || member.id !== row.referred_id || member.is_banned || member.role === 'admin') continue;
+      counts.attributed++;
+      if (member.onboarding_completed !== true) continue;
+      counts.onboarded++;
+      // Qualify only a server-owned published audio post, not client analytics.
+      const posts = await entities.ArtPost.filter({creator_id: member.id}, '-created_date', 100);
+      if (!Array.isArray(posts)) throw new Error('Invalid post response');
+      if (posts.some((post: any) => post.creator_id === member.id && typeof post.file_url === 'string' && post.file_url.startsWith('https://') && Date.parse(post.created_date) >= Date.parse(row.created_date))) counts.activated++;
+    }
+    if (rows.length < pageSize) return counts;
+  }
+}

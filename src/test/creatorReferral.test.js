@@ -19,3 +19,15 @@ describe('creator referral attribution',()=>{
  expect(rows.size).toBe(1);
  });
 });
+
+import { summarizeCreatorReferrals } from '../../base44/shared/creatorReferral.ts';
+it('returns private aggregate counts and deduplicates attributed accounts',async()=>{
+ const third='333333333333333333333333';
+ const rows=[{referrer_id:inviter.id,referred_id:user.id,created_date:'2026-11-28T00:00:00Z'},
+ {referrer_id:inviter.id,referred_id:third,created_date:'2026-11-28T00:00:00Z'}];
+ const entities={CreatorReferral:{filter:vi.fn(async()=>[...rows,rows[0],{...rows[0],referrer_id:third}])},
+ User:{get:vi.fn(async id=>({id,onboarding_completed:id===user.id,role:'user'}))},
+ ArtPost:{filter:vi.fn(async()=>[{creator_id:user.id,file_url:'https://fixture.invalid/audio.wav',created_date:'2026-11-29T00:00:00Z'}])}};
+ expect(await summarizeCreatorReferrals(entities,inviter.id)).toEqual({attributed:2,onboarded:1,activated:1});
+ expect(entities.ArtPost.filter).toHaveBeenCalledTimes(1);
+});

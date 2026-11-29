@@ -246,6 +246,23 @@ export default function Home() {
     gcTime: 0,
   });
 
+  const [referralStatsOwner, setReferralStatsOwner] = useState(null);
+  const referralStats = useQuery({
+    queryKey: ["creator-referral-stats", user?.id],
+    enabled: Boolean(user?.id && referralStatsOwner === user.id && user.onboarding_completed === true),
+    retry: false,
+    staleTime: 60000,
+    gcTime: 0,
+    queryFn: async () => {
+      const result = await base44.functions.invoke("getCreatorReferralStats", {});
+      const data = result?.data;
+      if (data?.success !== true || data.action !== "creator_referral_stats" || data.userId !== user.id ||
+          !["attributed", "onboarded", "activated"].every(k => Number.isSafeInteger(data.counts?.[k]) && data.counts[k] >= 0) ||
+          data.counts.activated > data.counts.onboarded || data.counts.onboarded > data.counts.attributed) throw new Error("Referral statistics unavailable");
+      return data.counts;
+    },
+  });
+
   // Preserve Google Ads and UTM attribution through the anonymous signup journey.
   useEffect(() => {
     if (!authChecked || homepageViewTracked.current) return;
@@ -416,6 +433,22 @@ export default function Home() {
                     if (await copyToClipboard(link)) toast.success("Referral link copied");
                     else toast.error("Could not copy the referral link.");
                   }}>Copy Referral Link</Button>
+                  <Button variant="ghost" className="mt-2 min-h-11 w-full sm:w-auto" onClick={() => {
+                    if (referralStatsOwner === user.id) void referralStats.refetch();
+                    else setReferralStatsOwner(user.id);
+                  }}>View Referral Statistics</Button>
+                  {referralStatsOwner === user.id && (
+                    <div className="mt-3 space-y-2 text-xs" aria-live="polite">
+                      {referralStats.isFetching ? <p>Loading referral statistics…</p> : referralStats.isError ? <p>Referral statistics unavailable. Try again.</p> : referralStats.data && (
+                        <dl className="grid grid-cols-3 gap-2">
+                          {[[ "Referred", "attributed" ], [ "Onboarded", "onboarded" ], [ "Published audio", "activated" ]].map(([label,key]) => (
+                            <div key={key} className="rounded-lg border border-border p-2"><dt className="text-muted-foreground">{label}</dt><dd className="text-lg font-bold">{referralStats.data[key]}</dd></div>
+                          ))}
+                        </dl>
+                      )}
+                      <p className="text-muted-foreground">Referral rewards are not yet available.</p>
+                    </div>
+                  )}
                 </section>
               )}
               <div className="mx-auto mt-6 max-w-3xl" aria-label="NaliBase Central Plaza map">

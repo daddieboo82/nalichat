@@ -24,3 +24,14 @@ it('opens project navigation before details settle and retains it if a detail fa
  expect(screen.getByRole('button',{name:'Resume Last Session'})).toBeTruthy();
  expect(screen.queryByText('Projects unavailable')).toBeNull();
 });
+
+it('offers sharing only for the owner of a saved audio session',async()=>{
+ mocks.project.mockResolvedValue([
+ {id:'p1',owner_id:'owner',title:'Owned song',studio_state:{tracks:[{audioUrl:'https://fixture.invalid/a.wav'}]}},
+ {id:'p2',owner_id:'other',collaborator_ids:['owner'],title:'Shared song',studio_state:{tracks:[{audioUrl:'https://fixture.invalid/b.wav'}]}},
+ {id:'p3',owner_id:'owner',title:'Empty project',studio_state:{tracks:[]}}
+ ]);
+ mocks.milestone.mockResolvedValue([]);mocks.file.mockResolvedValue([]);
+ render(<MemoryRouter><ProjectsSummary/></MemoryRouter>);
+ expect(await screen.findAllByRole('button',{name:'Share Your Progress'})).toHaveLength(1);
+});

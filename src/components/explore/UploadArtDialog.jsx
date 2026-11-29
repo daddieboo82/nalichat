@@ -12,7 +12,7 @@ const TAGS_SUGGESTIONS = ["hip-hop", "trap", "lofi", "electronic", "ambient", "h
 
 import { Music } from "lucide-react";
 
-export default function UploadArtDialog({ open, onClose, currentUser, onSuccess, sourceFile = null }) {
+export default function UploadArtDialog({ open, onClose, currentUser, onSuccess, sourceFile = null, initialTitle = "" }) {
   const [form, setForm] = useState({ title: "", description: "", medium: "original", tags: [], is_explicit: false });
   const [imageFile, setImageFile] = useState(null);
   const [audioFile, setAudioFile] = useState(null);
@@ -33,6 +33,11 @@ export default function UploadArtDialog({ open, onClose, currentUser, onSuccess,
       title: prev.title || sourceFile.name?.replace(/\.[^/.]+$/, "") || "Untitled Track",
     }));
   }, [open, sourceFile?.file_url, sourceFile?.name]);
+
+  useEffect(() => {
+    if (!open || !initialTitle || sourceFile?.file_url) return;
+    setForm(prev => ({ ...prev, title: prev.title || initialTitle.slice(0, 200) }));
+  }, [open, initialTitle, sourceFile?.file_url]);
 
   if (!open) return null;
 
@@ -147,6 +152,7 @@ export default function UploadArtDialog({ open, onClose, currentUser, onSuccess,
         </div>
         <div className="custom-scrollbar space-y-5 overflow-y-auto overscroll-contain p-4 [-webkit-overflow-scrolling:touch] sm:p-5">
           
+          {initialTitle && <p className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">Choose the audio you want to share publicly. Your saved Studio session stays private unless you explicitly publish selected media.</p>}
           {/* Audio Upload (Required) */}
           <div>
             {sourceFile?.file_url && !audioFile && (

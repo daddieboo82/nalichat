@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, FolderOpen, FileText, CheckCircle2, Circle, Users, Calendar, Link2, Copy, Plus, Search } from 'lucide-react';
+import { Loader2, FolderOpen, FileText, CheckCircle2, Circle, Users, Calendar, Link2, Copy, Plus, Search, Share2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -358,6 +358,12 @@ export default function ProjectsSummary() {
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 p-4">
                       <span className="text-xs text-muted-foreground">{hasAudio(project) ? "Saved audio session" : "Project workspace"}</span>
                       <Button className="min-h-11 gap-2" onClick={e => { e.stopPropagation(); navigate(`/studio?room=${project.id}`); }}><FolderOpen className="h-4 w-4"/> Open in Studio</Button>
+                      {project.owner_id === user.id && hasAudio(project) && (
+                        <Button variant="outline" className="min-h-11 gap-2" onClick={e => {
+                          e.stopPropagation();
+                          navigate('/explore?upload=true', { state: { progressShare: { ownerId: user.id, title: String(project.title || '').slice(0, 200) } } });
+                        }}><Share2 className="h-4 w-4"/> Share Your Progress</Button>
+                      )}
                     </div>
                     <div className="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-border/50">
                       

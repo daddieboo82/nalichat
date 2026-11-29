@@ -43,6 +43,17 @@ export default function Explore() {
   const [showUpload, setShowUpload] = useState(urlParams.get("upload") === "true");
   const [challengeUpload, setChallengeUpload] = useState(false);
   const [publishFile, setPublishFile] = useState(location.state?.publishFile || null);
+  const [progressShare, setProgressShare] = useState(null);
+  useEffect(() => {
+    const intent = location.state?.progressShare;
+    if (!intent || !currentUser?.id) return;
+    if (intent.ownerId === currentUser.id && typeof intent.title === "string") {
+      setProgressShare({ ownerId: currentUser.id, title: intent.title.slice(0, 200) });
+      setShowUpload(true);
+    }
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location.pathname, location.search, location.state, currentUser?.id, navigate]);
+
 
   useEffect(() => {
     if (!location.state?.publishFile) return;
@@ -341,9 +352,10 @@ export default function Explore() {
         <div className="h-12" aria-hidden="true" />
         </div>
 
-        <UploadArtDialog sourceFile={publishFile} open={showUpload} onClose={() => { setShowUpload(false); setPublishFile(null); setChallengeUpload(false); }} currentUser={currentUser} onSuccess={() => {
+        <UploadArtDialog key={currentUser?.id || "guest"} initialTitle={progressShare?.ownerId === currentUser?.id ? progressShare?.title : ""} sourceFile={publishFile} open={showUpload} onClose={() => { setShowUpload(false); setPublishFile(null); setChallengeUpload(false); setProgressShare(null); }} currentUser={currentUser} onSuccess={() => {
         if (challengeUpload) trackProductEvent("creator_challenge_publish", { user_id: currentUser?.id, source: "explore" });
         setChallengeUpload(false);
+        setProgressShare(null);
         setShowUpload(false);
         setPublishFile(null);
         queryClient.invalidateQueries({ queryKey: ["artposts"] });

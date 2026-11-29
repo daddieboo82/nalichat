@@ -20,7 +20,7 @@ export default function StudioWelcome({
           <Mic className="w-8 h-8 text-primary" />
         </div>
         <h1 className="mb-2 text-center text-2xl font-heading font-bold tracking-tight sm:text-3xl">Welcome to Studio</h1>
-        <p className="studio-mobile-welcome-description mb-7 max-w-sm text-center text-sm leading-relaxed text-muted-foreground sm:mb-8">Start a new session, then tap Record to capture your voice. Open saved sessions on a PC for the full mixing and editing workspace.</p>
+        <p className="studio-mobile-welcome-description mb-7 max-w-sm text-center text-sm leading-relaxed text-muted-foreground sm:mb-8">Your new session includes a ready-to-record vocal track. Tap Record to capture your voice. Open saved sessions on a PC for the full mixing and editing workspace.</p>
         
         {recoveryPanel && <div className="w-full mb-3">{recoveryPanel}</div>}
         <div className="studio-mobile-welcome-actions flex flex-col gap-3 w-full">

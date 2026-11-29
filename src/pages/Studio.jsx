@@ -121,6 +121,11 @@ import { studioRecoverMidiOnAudioFailure } from '@/lib/studioRecoverMidiOnAudioF
 import { hydrateStudioTracks, needsStudioWaveformRefresh, applyStudioWaveformRefresh } from '@/lib/studioTrackPersistence';
 import { hasStudioSaveRevisionChanged } from '@/lib/studioSaveRevision';
 
+const createArmedVocalTrack = (id) => ({
+  id, name: "Vocal 1", type: "audio", color: "bg-purple-500",
+  volume: 75, pan: 50, muted: false, solo: false, armed: true,
+  waveform: [], startTime: 0, duration: 0,
+});
 const MAX_TRACKS = 999;
 const generateWaveform = (len = 8000) => Array.from({ length: len }, (_, i) => Math.min(1, Math.max(0.001, Math.abs((Math.sin(i * 0.1) * Math.cos(i * 0.05)) * (Math.random() * 0.8 + 0.1) * (Math.sin(i * Math.PI / len) * 0.8 + 0.2)) * 2)));
 
@@ -968,14 +973,16 @@ export default function Studio() {
       toast.error("Finish recording, take finalization, and playback before starting a blank session.");
       return;
     }
+    if (!canEditProject || roomId) return;
+    const starterTracks = [createArmedVocalTrack(nextTrackId([]))];
     // Starting a new session must not inherit Undo/Redo from the last one.
     if (spectralEnabled) resetSpectralTransport();
     historyEpochRef.current += 1;
-    historyRef.current = [[]];
+    historyRef.current = [starterTracks];
     historyIndexRef.current = 0;
     setHistoryIndex(0);
-    setTracks([]);
-    setSelectedTrackIds([]);
+    setTracks(starterTracks);
+    setSelectedTrackIds([starterTracks[0].id]);
     setFxTarget(null);
     setShowWelcome(false);
   };
@@ -3258,11 +3265,7 @@ export default function Studio() {
     if (!canEditProject || isRecording) return;
     if (tracks.length >= maxTracks) return toast.error(`Track limit reached (${maxTracks}).`);
     const id = nextTrackId(tracks);
-    const track = {
-      id, name: `Vocal ${id}`, type: 'audio', color: 'bg-purple-500',
-      volume: 75, pan: 50, muted: false, solo: false, armed: true,
-      waveform: [], startTime: 0, duration: 0,
-    };
+    const track = { ...createArmedVocalTrack(id), name: `Vocal ${id}` };
     setTracksWithHistory([...tracks, track]);
     setSelectedTrackIds([id]);
     toast.success('Vocal track armed. Press Record to capture your voice.');

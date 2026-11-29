@@ -217,7 +217,9 @@ describe("NaliStudio portable exports", () => {
     expect(autosave.indexOf("if (isRecording || isPlaying || microphoneStartupRef.current.pending || recordingFinalizeInFlightRef.current)"))
       .toBeLessThan(autosave.indexOf("historyEpochRef.current += 1"));
     expect(blank).toContain("historyEpochRef.current += 1");
-    expect(blank).toContain("historyRef.current = [[]]");
+    expect(blank).toContain("historyRef.current = [starterTracks]");
+    expect(blank).toContain("setTracks(starterTracks)");
+    expect(blank).toContain("createArmedVocalTrack(nextTrackId([]))");
     expect(blank).toContain("historyIndexRef.current = 0");
     expect(autosave).toContain("historyEpochRef.current += 1");
     expect(autosave).toContain("historyRef.current = [parsed]");

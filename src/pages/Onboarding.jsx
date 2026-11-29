@@ -13,6 +13,26 @@ import { onboardingLoginPath, safeReturnTo } from "@/lib/authReturnTo";
 
 const PROFILE_LIMITS = { display_name: 120, bio: 2000, location: 200 };
 
+// Retain only the public display name in this tab, scoped to the signed-in account.
+const draftKey = id => `nali:onboarding:name:${id}`;
+function readNameDraft(id) {
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(draftKey(id)) || 'null');
+    if (draft && typeof draft.name === 'string' && Date.now() - draft.at < 86400000) {
+      return draft.name.slice(0, PROFILE_LIMITS.display_name);
+    }
+    sessionStorage.removeItem(draftKey(id));
+  } catch { /* Storage can be disabled. */ }
+  return null;
+}
+function writeNameDraft(id, name) {
+  if (!id) return;
+  try { sessionStorage.setItem(draftKey(id), JSON.stringify({ name, at: Date.now() })); } catch {}
+}
+function clearNameDraft(id) {
+  try { sessionStorage.removeItem(draftKey(id)); } catch {}
+}
+
 function LengthHint({ id, value, limit }) {
   const remaining = limit - value.length;
   return (
@@ -36,6 +56,9 @@ export default function Onboarding() {
   // Freeze the validated destination for this mounted setup route. React may
   // render the completed-account redirect while the history URL is changing.
   const destination = useRef(destinationAfterSetup()).current;
+  useEffect(() => {
+    if (user?.id && user.onboarding_completed === true) clearNameDraft(user.id);
+  }, [user?.id, user?.onboarding_completed]);
   if (isAuthenticated && user?.id && user.onboarding_completed === true) {
     return <Navigate to={destination} replace />;
   }
@@ -99,7 +122,7 @@ function OnboardingForm({ destination }) {
       }
       setForm(f => ({
         ...f,
-        display_name: user.display_name || user.full_name || "",
+        display_name: readNameDraft(user.id) ?? (user.display_name || user.full_name || ""),
         birthdate: user.birthdate || "",
         bio: user.bio || "",
         location: user.location || "",
@@ -191,6 +214,7 @@ function OnboardingForm({ destination }) {
           res?.data?.onboardingCompleted !== true
         ) throw new Error("Profile setup was not confirmed");
         profileWriteConfirmed = true;
+        clearNameDraft(submittingUserId);
         setSavedProfileOwner(submittingUserId);
         trackProductEvent("onboarding_profile_saved", {
           source: "profile_setup",
@@ -303,7 +327,7 @@ function OnboardingForm({ destination }) {
               aria-invalid={fieldError?.field === "display_name"}
               aria-describedby={fieldError?.field === "display_name" ? "setup-display-name-error setup-display-name-length" : "setup-display-name-length"}
               value={form.display_name}
-              onChange={(e) => { markOnboardingInteraction(); setFieldError(error => error?.field === "display_name" ? null : error); setForm(f => ({ ...f, display_name: e.target.value })); }}
+              onChange={(e) => { if (user?.id === formOwnerId && !profileSaved) writeNameDraft(user.id, e.target.value); markOnboardingInteraction(); setFieldError(error => error?.field === "display_name" ? null : error); setForm(f => ({ ...f, display_name: e.target.value })); }}
               placeholder="What should we call you?"
             className="min-h-11 rounded-xl border-border/70 bg-background/70 focus:border-primary/60 focus:ring-2 focus:ring-primary/20" />
             <LengthHint id="setup-display-name-length" value={form.display_name} limit={PROFILE_LIMITS.display_name} />

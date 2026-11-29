@@ -336,6 +336,16 @@ describe('auth and onboarding flows', () => {
     expect(mockBase44.functions.invoke).not.toHaveBeenCalled();
   });
 
+  it('restores a display-name draft in the same tab without storing optional personal details', () => {
+    mockAuthState.current = {...mockAuthState.current, user: { id: 'draft-account', full_name: 'Original' }, isAuthenticated: true};
+    const first = renderInRouter(<Onboarding />);
+    fireEvent.change(screen.getByRole('textbox', { name: /display name/i }), {target: {value: 'Saved Artist'}});
+    expect(JSON.parse(sessionStorage.getItem('nali:onboarding:name:draft-account')).name).toBe('Saved Artist');
+    first.unmount();
+    renderInRouter(<Onboarding />);
+    expect(screen.getByRole('textbox', { name: /display name/i }).value).toBe('Saved Artist');
+  });
+
   it('keeps in-progress setup edits on account refresh and resets them for another user', () => {
     const user = { id: 'first', full_name: 'First Artist' };
     mockAuthState.current = { ...mockAuthState.current, user, isAuthenticated: true };

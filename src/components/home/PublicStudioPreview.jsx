@@ -31,9 +31,11 @@ export default function PublicStudioPreview() {
     let current;
     try {
       const context = new AudioContext();
-      const gain = context.createGain();
-      current = {context,gain,timer:null};
+      current = {context,gain:null,timer:null};
       active.current = current;
+      setPlaying(true);
+      const gain = context.createGain();
+      current.gain = gain;
       gain.gain.value = volume.current / 100 * .18;
       gain.connect(context.destination);
       await context.resume();
@@ -56,7 +58,7 @@ export default function PublicStudioPreview() {
   function changeLevel(event) {
     const next=Number(event.target.value); volume.current=next;setLevel(next);
     const current=active.current;
-    if(current)current.gain.gain.setTargetAtTime(next/100*.18,current.context.currentTime,.02);
+    if(current?.gain)current.gain.gain.setTargetAtTime(next/100*.18,current.context.currentTime,.02);
   }
   return <section aria-label="Interactive Studio preview" className="rounded-2xl border border-primary/30 bg-card/80 p-4 shadow-sm sm:p-5">
     <div className="flex items-center gap-2"><Music className="h-5 w-5 text-primary" aria-hidden="true"/><h2 className="font-heading text-lg font-bold">Try the Studio sound preview</h2></div>

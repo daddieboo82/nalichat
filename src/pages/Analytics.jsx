@@ -104,9 +104,11 @@ export default function Analytics() {
     const uploaded = countUnique("first_upload");
     const openerIds = new Set(filteredFunnelEvents.filter(e => e.event_name === "studio_open").map(e => e.user_id || e.session_id || e.id));
     const recorded = new Set(filteredFunnelEvents.filter(e => e.event_name === "first_studio_recording" && openerIds.has(e.user_id || e.session_id || e.id)).map(e => e.user_id || e.session_id || e.id)).size;
+    const saved = new Set(filteredFunnelEvents.filter(e => e.event_name === "studio_audio_session_saved" && openerIds.has(e.user_id || e.session_id || e.id)).map(e => e.user_id || e.session_id || e.id)).size;
     return [
       { label: "Studio Opened", count: opened, rate: 100 },
       { label: "First Recording", count: recorded, rate: opened > 0 ? Math.round((recorded / opened) * 100) : 0 },
+      { label: "Audio Session Saved", count: saved, rate: opened > 0 ? Math.round(saved / opened * 100) : 0 },
       { label: "First Audio Import", count: uploaded, rate: opened > 0 ? Math.round((uploaded / opened) * 100) : 0 },
     ];
   }, [filteredFunnelEvents]);

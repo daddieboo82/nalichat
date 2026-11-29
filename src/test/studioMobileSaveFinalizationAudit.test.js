@@ -13,7 +13,7 @@ describe('Studio mobile finalization save audit',()=>{
   expect(gate).toContain('mobileTakeFinalizing');
   expect(gate).toContain('return false;');
   expect(gate.indexOf('recordingFinalizeInFlightRef.current')).toBeLessThan(gate.indexOf('studioDeviceExportInFlightRef.current'));
-  expect(src).toContain('disabled={isRecording || mobileTakeFinalizing || mobileHandoffSaving} onClick={handleSave}');
+  expect(src).toContain('disabled={isRecording || mobileTakeFinalizing || mobileHandoffSaving || studioCloudSaving || !canEditProject} onClick={handleSave}');
   expect(src).toContain('disabled={mobileHandoffSaving || isRecording || mobileTakeFinalizing || !canEditProject}');
  });
  it('preserves existing recording stop/finalize actions and cloud save confirmation',async()=>{

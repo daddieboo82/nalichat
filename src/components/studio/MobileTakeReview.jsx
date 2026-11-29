@@ -1,9 +1,9 @@
 import React from 'react';
-import { Headphones, Mic2, Monitor, Pause, Play, ShieldCheck } from 'lucide-react';
+import { Headphones, Mic2, Monitor, Pause, Play, Save, ShieldCheck } from 'lucide-react';
 
 export default function MobileTakeReview({
   track, comparisonTakes = [], onChooseTake, onTogglePlayback, playing = false,
-  onRetake, onSaveForPC, recording = false, saving = false, readOnly = false,
+  onRetake, onSaveForPC, onSave, recording = false, saving = false, readOnly = false,
 }) {
   const url = track?.audioUrl || track?.file_url;
   if (!track || !url) return null;
@@ -52,6 +52,7 @@ export default function MobileTakeReview({
       {isTemporary ? 'This audio is still in this browser. Save it before leaving.' :
         'This take uses a saved or imported audio link. Unsaved edits may still need saving.'}
     </p>
+    {onSave && <button type="button" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-40" disabled={readOnly || recording || saving} onClick={onSave}><Save className="h-4 w-4"/>{saving ? "Saving…" : "Save Recording"}</button>}
     <div className="grid grid-cols-2 gap-2">
       <button type="button" className="min-h-12 rounded-xl border border-white/20 bg-white/5 px-2 text-xs font-semibold disabled:opacity-40"
         disabled={readOnly || recording || saving}

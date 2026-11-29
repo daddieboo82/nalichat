@@ -205,6 +205,7 @@ export default function Studio() {
   const mobileReviewPanelRef = useRef(null);
   const [mobileDesktopHandoffUrl, setMobileDesktopHandoffUrl] = useState(null);
   const [mobileHandoffSaving, setMobileHandoffSaving] = useState(false);
+  const [studioCloudSaving, setStudioCloudSaving] = useState(false);
   const [mobilePageVisible, setMobilePageVisible] = useState(() => typeof document === 'undefined' || document.visibilityState !== 'hidden');
   const [mobileTakeFinalizing, setMobileTakeFinalizing] = useState(false);
   const [mobileMicLevel, setMobileMicLevel] = useState(null);
@@ -3454,6 +3455,7 @@ export default function Studio() {
     const saveRevision = { tracks, projectName, bpm, songKey, timeSignature, masterFx, roomId, userId: user?.id };
     const saveSessionEpoch = historyEpochRef.current;
     studioSaveInFlightRef.current = true;
+    setStudioCloudSaving(true);
     const toastId = toast.loading("Saving Studio project...");
     try {
       // The completed upload is reconciled by IDs, so reject ambiguous
@@ -3670,6 +3672,9 @@ export default function Studio() {
         toast.warning('Saved the earlier Studio snapshot. Newer edits are not yet saved to My Sessions; save again before leaving or continuing on PC.', { id: toastId, duration: 9000 });
         return false;
       }
+      if (user?.id && portableTracks.some(track => track.audioUrl || track.file_url)) {
+        trackProductEvent("studio_audio_session_saved", { user_id: user.id, source: "studio" });
+      }
       toast.success(
         localPersistenceFailed
           ? "Studio project saved to My Sessions. Local autosave is unavailable on this device."
@@ -3688,6 +3693,7 @@ export default function Studio() {
       return false;
     } finally {
       studioSaveInFlightRef.current = false;
+      setStudioCloudSaving(false);
     }
   };
 
@@ -4817,14 +4823,20 @@ export default function Studio() {
           </div>}
           <MobileStudioPreflight disabled={isRecording || mobileTakeFinalizing || microphoneStartupRef.current.pending} />
           <MobileStudioRecoveries ownerId={user?.id} scope={studioRecoveryScope(roomId)} onRestore={restoreMobileTake} disabled={isRecording || mobileTakeFinalizing || mobileHandoffSaving || !canEditProject} />
+          {!isRecording && !mobileTakeFinalizing && tracks.some(t => typeof t.audioUrl === "string" && t.audioUrl.startsWith("blob:")) && <section className="rounded-xl border border-primary/25 bg-primary/5 p-3 space-y-2" aria-label="Save your recording">
+            <p className="text-sm font-semibold">Keep your recording</p>
+            <label className="block text-xs text-muted-foreground">Session name<input className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground" value={projectName} onChange={e => setProjectName(e.target.value)} disabled={studioCloudSaving || !canEditProject}/></label>
+            <Button className="min-h-12 w-full" onClick={handleSave} disabled={studioCloudSaving || mobileHandoffSaving || !canEditProject}>{studioCloudSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4"/>}{studioCloudSaving ? "Saving recording…" : "Save Recording"}</Button>
+            <p className="text-xs text-muted-foreground">Save to My Sessions to continue on any device.</p>
+          </section>}
           <div ref={mobileReviewPanelRef}>
             <MobileTakeReview track={tracks.find(t=>String(t.id)===String(mobileReviewedTakeId))}
               comparisonTakes={relatedMobileTakes(tracks,tracks.find(t=>String(t.id)===String(mobileReviewedTakeId)))}
               onChooseTake={cueMobileTake}
               playing={isPlaying}
               onTogglePlayback={togglePlay}
-              onRetake={prepareMobileRetake} onSaveForPC={saveMobileForDesktop}
-              recording={isRecording || mobileTakeFinalizing} saving={mobileHandoffSaving} readOnly={!canEditProject} />
+              onRetake={prepareMobileRetake} onSaveForPC={saveMobileForDesktop} onSave={handleSave}
+              recording={isRecording || mobileTakeFinalizing} saving={mobileHandoffSaving || studioCloudSaving} readOnly={!canEditProject} />
           </div>
         </div>
         <div className="studio-mobile-tracks-pane min-h-0" aria-label="Track rack">
@@ -4842,7 +4854,7 @@ export default function Studio() {
       <div className={cn("studio-mobile-tools-view md:hidden min-h-0 flex-1 overflow-y-auto overscroll-contain mx-2 mt-2 rounded-2xl border border-foreground/10 bg-studio-surface p-3 pb-28", mobileStudioTab !== "tools" && "hidden")} style={{display:isMobile&&mobileStudioTab==="tools"?"block":"none"}}>
         <h2 className="studio-tools-title mb-3 text-base font-semibold">Studio tools <span className="studio-tools-subtitle">YOUR CREATIVE CONTROL CENTER</span></h2>
         <div className="grid grid-cols-2 gap-2">
-          <Button className="min-h-12" variant="outline" disabled={isRecording || mobileTakeFinalizing || mobileHandoffSaving} onClick={handleSave}><Save className="mr-2 h-4 w-4"/> Save Session</Button>
+          <Button className="min-h-12" variant="outline" disabled={isRecording || mobileTakeFinalizing || mobileHandoffSaving || studioCloudSaving || !canEditProject} onClick={handleSave}><Save className="mr-2 h-4 w-4"/> {studioCloudSaving ? "Saving…" : "Save Session"}</Button>
           <Button className="min-h-12" variant="outline" onClick={() => { setExportFormat("wav"); setExportDialogOpen(true); }}><Download className="mr-2 h-4 w-4"/> Export Mix</Button>
           <Button className="min-h-12" variant="outline" onClick={() => setShowPluginRack(true)}><SlidersHorizontal className="mr-2 h-4 w-4"/> Plugins</Button>
           <Button className="min-h-12" variant="outline" onClick={() => { stop(); setShowPreferencesDialog(true); }}><Settings2 className="mr-2 h-4 w-4"/> Mic Setup</Button>
@@ -5982,7 +5994,7 @@ export default function Studio() {
           <button type="button" onClick={() => stop()} className="flex min-h-12 min-w-12 items-center justify-center rounded-xl bg-studio-raised" aria-label="Stop"><Square className="h-5 w-5"/></button>
           <button type="button" onClick={() => togglePlay()} disabled={mobileTakeFinalizing} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-studio-raised font-semibold disabled:opacity-40" aria-label={isPlaying ? "Pause" : "Play"}>{isPlaying ? <Pause className="h-5 w-5"/> : <Play className="h-5 w-5"/>}{isPlaying ? "Pause" : "Play"}</button>
           <button type="button" onClick={toggleRecord} disabled={!canEditProject || mobileTakeFinalizing} className={cn("studio-mobile-record-button flex min-h-14 flex-[1.2] items-center justify-center gap-2 rounded-2xl font-bold text-white disabled:opacity-40", isRecording ? "bg-red-700" : "bg-red-600")} aria-label={isRecording ? "Stop recording" : "Record"}><Circle className="h-5 w-5 fill-current"/>{isRecording ? "Finish" : "Record"}</button>
-          <button type="button" onClick={handleSave} disabled={isRecording || mobileTakeFinalizing || mobileHandoffSaving} className="flex min-h-12 min-w-12 items-center justify-center rounded-xl bg-studio-raised disabled:opacity-40" aria-label="Save session"><Save className="h-5 w-5"/></button>
+          <button type="button" onClick={handleSave} disabled={isRecording || mobileTakeFinalizing || mobileHandoffSaving || studioCloudSaving || !canEditProject} className="flex min-h-12 min-w-12 items-center justify-center rounded-xl bg-studio-raised disabled:opacity-40" aria-label={studioCloudSaving ? "Saving session" : "Save session"}>{studioCloudSaving ? <Loader2 className="h-5 w-5 animate-spin"/> : <Save className="h-5 w-5"/>}</button>
         </div>
       </div>
     </div>

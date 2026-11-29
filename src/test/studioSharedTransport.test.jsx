@@ -21,3 +21,13 @@ it("uses the shared timeline transport for take review and reflects its playing 
   rerender(<MobileTakeReview track={track} onTogglePlayback={onTogglePlayback} recording />);
   expect(screen.getByRole("button", { name: "Play from this take" }).disabled).toBe(true);
 });
+
+it("offers direct cloud save and prevents repeat requests while saving", () => {
+  const track = {id: 1, audioUrl: "blob:take"};
+  const onSave = vi.fn();
+  const {rerender} = render(<MobileTakeReview track={track} onSave={onSave}/>);
+  fireEvent.click(screen.getByRole("button", {name: "Save Recording"}));
+  expect(onSave).toHaveBeenCalledTimes(1);
+  rerender(<MobileTakeReview track={track} onSave={onSave} saving/>);
+  expect(screen.getByRole("button", {name: "Saving…"}).disabled).toBe(true);
+});

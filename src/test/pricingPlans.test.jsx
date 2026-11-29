@@ -189,6 +189,26 @@ describe("pricing plans", () => {
     });
   });
 
+  it("locks both paid plans after an uncertain provider response", async () => {
+    mockStartCheckout.mockRejectedValueOnce(Object.assign(new Error("Checkout unavailable"), { code: "PAYPAL_CHECKOUT_UNCERTAIN" }));
+    renderPricing();
+    fireEvent.click(screen.getAllByRole("button", { name: "Continue to PayPal" })[0]);
+    expect(await screen.findByText("PayPal checkout needs a billing review.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Continue to PayPal" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Review existing billing" })).toHaveLength(2);
+    expect(mockStartCheckout).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps temporary failure instructions visible and refreshes billing without paying", async () => {
+    mockStartCheckout.mockRejectedValueOnce(new Error("Temporary service failure"));
+    renderPricing();
+    fireEvent.click(screen.getAllByRole("button", { name: "Continue to PayPal" })[0]);
+    expect(await screen.findByText("Checkout could not be started")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Check billing status" }));
+    expect(mockSubscription.current.refetch).toHaveBeenCalledTimes(1);
+    expect(mockStartCheckout).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps the current-plan escape visible and returns directly to chat", async () => {
     renderPricing({ variantOverride: "A" });
     const continueButtons = screen.getAllByRole("button", { name: "Keep current plan" });

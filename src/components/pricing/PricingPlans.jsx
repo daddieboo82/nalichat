@@ -111,7 +111,10 @@ export default function PricingPlans({
   const [startingPlan, setStartingPlan] = useState(null);
   const [resumingPayPal, setResumingPayPal] = useState(false);
   const [checkoutCanceled, setCheckoutCanceled] = useState(false);
-  const [checkoutRecoveryNeeded, setCheckoutRecoveryNeeded] = useState(false);
+  const [checkoutRecoveryOwner, setCheckoutRecoveryOwner] = useState(null);
+  const checkoutRecoveryNeeded = Boolean(user?.id && checkoutRecoveryOwner === user.id);
+  const [checkoutFailure, setCheckoutFailure] = useState(null);
+  const setCheckoutRecoveryNeeded = value => setCheckoutRecoveryOwner(value ? user?.id : null);
   const requestKeys = useRef(new Map());
   const payPalActionInFlight = useRef(false);
   const variant = useMemo(
@@ -233,7 +236,7 @@ export default function PricingPlans({
 
   const startCheckout = async (planId) => {
     const sku = subscriptionSku(planId, period);
-    if (!sku || startingPlan || payPalActionInFlight.current) return;
+    if (!sku || startingPlan || payPalActionInFlight.current || checkoutRecoveryNeeded) return;
     trackPaywallEvent("paywall_tier_select", {
       variant,
       plan: planId,
@@ -291,6 +294,7 @@ export default function PricingPlans({
     setCheckoutCanceled(false);
     setCheckoutRecoveryNeeded(false);
     setStartingPlan(planId);
+    setCheckoutFailure(null);
     try {
       if (!requestKeys.current.has(sku)) {
         requestKeys.current.set(sku, createCheckoutRequestKey());
@@ -354,9 +358,10 @@ export default function PricingPlans({
         checkout_sku: sku,
         ...campaignContext(),
       });
-      if (checkoutCode === "PAYPAL_CHECKOUT_UNCERTAIN" || /pending|already been started|previous PayPal|check billing before retrying|review billing before trying again|duplicate subscriptions|checkout could not be confirmed|previous PayPal billing|previous PayPal checkout|account review|subscription history requires review/i.test(checkoutMessage)) {
+      if (["PAYPAL_CHECKOUT_UNCERTAIN", "PAYPAL_AGREEMENT_RECONCILIATION_REQUIRED"].includes(checkoutCode) || /pending|already been started|previous PayPal|check billing before retrying|review billing before trying again|duplicate subscriptions|checkout could not be confirmed|previous PayPal billing|previous PayPal checkout|account review|subscription history requires review/i.test(checkoutMessage)) {
         setCheckoutRecoveryNeeded(true);
       }
+      setCheckoutFailure({ ownerId: user?.id, reason: failureReason });
       toast.error(checkoutMessage || "Could not start checkout. Please try again.");
       payPalActionInFlight.current = false;
       setStartingPlan(null);
@@ -466,6 +471,14 @@ export default function PricingPlans({
           </div>
         )}
 
+        {isAuthenticated && checkoutFailure?.ownerId === user?.id && !checkoutRecoveryNeeded && !subscription.hasPending && !paidSubscriber && (
+          <div className="mx-auto mt-8 max-w-2xl rounded-xl border border-destructive/40 bg-card p-4 text-center" role="alert">
+            <p className="font-semibold">Checkout could not be started</p>
+            <p className="mt-2 text-sm text-muted-foreground">Your subscription has not been confirmed. Check your billing status before selecting a plan again. Checking status does not start a payment.</p>
+            <Button variant="outline" className="mt-3 min-h-11" onClick={() => refetch()}>Check billing status</Button>
+          </div>
+        )}
+
         {checkoutCanceled && (
           <div className="mx-auto mt-8 max-w-2xl rounded-xl border border-border bg-card p-4 text-center" role="status">
             {appleIAP.available ? "You returned from PayPal without completing the checkout. Use Settings to review the subscription status." : "You returned without completing PayPal approval. If you already have a pending agreement, use Continue existing PayPal approval or review billing in Settings."}
@@ -517,7 +530,7 @@ export default function PricingPlans({
               cta={!isAuthenticated ? `Sign up for ${SUBSCRIPTION_CATALOG[planId].name}` : appleIAP.available ? "Continue with Apple" : "Continue to PayPal"}
               isCurrent={liveSubscriber && subscription.plan === planId}
               isPaidSubscriber={liveSubscriber}
-              isCheckoutPaused={isAuthenticated && (isError || subscription.hasPending)}
+              isCheckoutPaused={isAuthenticated && (isError || subscription.hasPending || checkoutRecoveryNeeded)}
               isStarting={startingPlan === planId || (isAuthenticated && (isLoading || appleIAP.purchasingProductId === subscriptionSku(planId, period)))}
               onSelect={startCheckout}
               onBillingReview={() => navigate("/settings")}

@@ -37,6 +37,24 @@ export default function SubscriptionSettings() {
   const [checkingPending, setCheckingPending] = useState(false);
   const [pendingReview, setPendingReview] = useState(null);
   const [paypalReceipt, setPaypalReceipt] = useState(null);
+  const [refreshingBilling, setRefreshingBilling] = useState(false);
+  const review = pendingReview?.userId === user?.id ? pendingReview : null;
+  const statuses = review?.results.map((result) => result.status) || [];
+  const closed = new Set(["cancelled", "expired"]);
+  const canResume = !review || (statuses.filter((status) => status === "approval_pending").length === 1 && statuses.every((status) => status === "approval_pending" || closed.has(status)));
+  const canRefresh = review && (statuses.length === 0 || statuses.every((status) => closed.has(status)) || (statuses.some((status) => status === "active" || status === "approved") && statuses.every((status) => closed.has(status) || status === "active" || status === "approved")));
+  const refreshBilling = async () => {
+    if (refreshingBilling || checkingPending || resumingApproval) return;
+    setRefreshingBilling(true);
+    try {
+      const result = await refetch();
+      if (result?.error || !result?.data) throw new Error("Unable to refresh billing status");
+      if (result.data.hasPaidAccess) toast.success("Your subscription access has been verified.");
+      else if (!result.data.hasPending) toast.info("Billing status refreshed. Review your available plans.");
+      else toast.info("PayPal confirmation is still outstanding. Contact billing support if this persists.");
+    } catch (err) { toast.error(err?.message || "Unable to refresh billing status"); }
+    finally { setRefreshingBilling(false); }
+  };
   const checkPayment = async () => {
     if (checkingPayment) return;
     setCheckingPayment(true);
@@ -50,14 +68,15 @@ export default function SubscriptionSettings() {
     finally { setCheckingPayment(false); }
   };
   const reviewPendingPayPal = async () => {
-    if (checkingPending || !user?.id || !subscription.hasPending) return;
+    if (checkingPending || resumingApproval || refreshingBilling || !user?.id || !subscription.hasPending) return;
     setCheckingPending(true);
     setPendingReview(null);
     try {
       const response = await base44.functions.invoke("getMyPendingPayPalStatus", {});
       const payload = response?.data ?? response;
       if (payload?.success !== true || payload.action !== "get_my_pending_paypal_status" ||
-          payload.userId !== user.id || !Array.isArray(payload.results)) {
+          payload.userId !== user.id || !Array.isArray(payload.results) ||
+          payload.total !== payload.results.length || !payload.results.every((row) => row && typeof row.status === "string")) {
         throw new Error(payload?.error || "PayPal status review could not be completed");
       }
       setPendingReview(payload);
@@ -70,6 +89,7 @@ export default function SubscriptionSettings() {
 
   const resumeApproval = async () => {
     if (resumingApproval || !user?.id || subscription.hasPaidAccess || !subscription.hasPending) return;
+    if (checkingPending || refreshingBilling || !canResume) return;
     setResumingApproval(true);
     try {
       // This backend checks every earlier agreement and redirects ONLY to
@@ -191,17 +211,21 @@ export default function SubscriptionSettings() {
           <p className="font-semibold">Earlier PayPal subscription needs review</p>
           <p className="text-sm text-muted-foreground">You may have an unfinished PayPal approval. Continue only the existing agreement; no new subscription will be created.</p>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={reviewPendingPayPal} disabled={checkingPending} variant="outline" className="min-h-11">
+            <Button onClick={reviewPendingPayPal} disabled={checkingPending || refreshingBilling || resumingApproval} variant="outline" className="min-h-11">
               {checkingPending ? "Checking PayPal..." : "Check existing PayPal agreements"}
             </Button>
-            <Button onClick={resumeApproval} disabled={resumingApproval} className="min-h-11 w-full sm:w-auto">
-            {resumingApproval ? "Checking earlier approval..." : "Continue existing PayPal approval"}
-            </Button>
+            {canResume && <Button onClick={resumeApproval} disabled={resumingApproval || checkingPending || refreshingBilling} className="min-h-11 w-full sm:w-auto">
+              {resumingApproval ? "Checking earlier approval..." : "Continue existing PayPal approval"}
+            </Button>}
+            {canRefresh && <Button onClick={refreshBilling} disabled={refreshingBilling || checkingPending || resumingApproval} className="min-h-11 w-full sm:w-auto">
+              {refreshingBilling ? "Verifying subscription..." : statuses.some((status) => status === "active" || status === "approved") ? "Verify subscription access" : "Refresh billing eligibility"}
+            </Button>}
           </div>
-          {pendingReview && (
+          {review && (
             <div className="space-y-1 text-sm" aria-live="polite">
-              <p>Earlier agreements checked: {pendingReview.total}</p>
-              <p>PayPal reported: {pendingReview.results.map((result) => String(result.status).replaceAll("_", " ")).join(", ") || "none"}.</p>
+              <p>Earlier agreements checked: {review.total}</p>
+              <p>PayPal reported: {review.results.map((result) => String(result.status).replaceAll("_", " ")).join(", ") || "none"}.</p>
+              <p>{canResume ? "Continue your existing approval on PayPal." : canRefresh ? "Refresh your subscription to check the latest verified access and billing eligibility." : "Your agreements need billing support review before another checkout. Do not start a new payment."}</p>
               <p className="text-muted-foreground">This check does not confirm payment or change billing. Approved or active agreements still require subscription verification.</p>
             </div>
           )}

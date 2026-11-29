@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import SubscriptionSettings from "@/components/settings/SubscriptionSettings";
 
@@ -33,7 +33,9 @@ vi.mock("@/hooks/useSubscription", () => ({
 vi.mock("@/lib/AuthContext", () => ({
   useAuth: () => ({ user: { id: "test-user" } }),
 }));
-vi.mock("@/lib/subscriptionBilling", () => ({ openBillingPortal: vi.fn() }));
+const invoke = vi.hoisted(() => vi.fn());
+vi.mock("@/api/base44Client", () => ({ base44: { functions: { invoke } } }));
+vi.mock("@/lib/subscriptionBilling", () => ({ openBillingPortal: vi.fn(), resumePendingPayPalApproval: vi.fn() }));
 vi.mock("@/lib/paywallAnalytics", () => ({ trackPaywallEvent: vi.fn() }));
 
 describe("subscription settings", () => {
@@ -95,4 +97,28 @@ describe("subscription settings", () => {
     expect(screen.getByText("unpaid")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Manage Billing" })).toBeTruthy();
   });
+  it.each([
+    [["approval_pending"], "Continue existing PayPal approval"],
+    [["approved"], "Verify subscription access"],
+    [["active"], "Verify subscription access"],
+    [["expired", "cancelled"], "Refresh billing eligibility"],
+    [["approval_pending", "review_required"], null],
+    [["approval_pending", "approval_pending"], null],
+    [["suspended"], null],
+  ])("guides recovery for %j", async (statuses, action) => {
+    mockSubscription.current.subscription = { plan: "free", status: "pending", hasPending: true, hasPaidAccess: false };
+    invoke.mockResolvedValueOnce({data:{success:true,action:"get_my_pending_paypal_status",userId:"test-user",total:statuses.length,results:statuses.map(status=>({status}))}});
+    render(<MemoryRouter><SubscriptionSettings /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button",{name:"Check existing PayPal agreements"}));
+    await screen.findByText(/Earlier agreements checked:/);
+    for (const name of ["Continue existing PayPal approval","Verify subscription access","Refresh billing eligibility"]) {
+      expect(Boolean(screen.queryByRole("button",{name}))).toBe(name === action);
+    }
+    if (action === "Verify subscription access" || action === "Refresh billing eligibility") {
+      mockSubscription.current.refetch.mockResolvedValueOnce({data:{hasPending:true,hasPaidAccess:false}});
+      fireEvent.click(screen.getByRole("button",{name:action}));
+      expect(mockSubscription.current.refetch).toHaveBeenCalledTimes(1);
+    }
+  });
+
 });

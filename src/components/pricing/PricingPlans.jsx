@@ -112,9 +112,26 @@ export default function PricingPlans({
   const [resumingPayPal, setResumingPayPal] = useState(false);
   const [checkoutCanceled, setCheckoutCanceled] = useState(false);
   const [checkoutRecoveryOwner, setCheckoutRecoveryOwner] = useState(null);
-  const checkoutRecoveryNeeded = Boolean(user?.id && checkoutRecoveryOwner === user.id);
+  const recoveryStorageKey = user?.id ? `nalichat:paypal-recovery:${user.id}` : null;
+  const storedRecovery = () => {
+    try { return Boolean(recoveryStorageKey && sessionStorage.getItem(recoveryStorageKey) === "1"); }
+    catch { return false; }
+  };
+  const checkoutRecoveryNeeded = Boolean(!appleIAP.available && user?.id && (checkoutRecoveryOwner === user.id || storedRecovery()) && !subscription.hasLiveSubscription);
   const [checkoutFailure, setCheckoutFailure] = useState(null);
-  const setCheckoutRecoveryNeeded = value => setCheckoutRecoveryOwner(value ? user?.id : null);
+  const setCheckoutRecoveryNeeded = value => {
+    setCheckoutRecoveryOwner(value ? user?.id : null);
+    try {
+      if (!recoveryStorageKey) return;
+      if (value) sessionStorage.setItem(recoveryStorageKey, "1");
+      else sessionStorage.removeItem(recoveryStorageKey);
+    } catch { /* In-memory lock and server-side checkout claims still apply. */ }
+  };
+  useEffect(() => {
+    if (!subscription.hasLiveSubscription || isLoading || isError || !recoveryStorageKey) return;
+    setCheckoutRecoveryOwner(null);
+    try { sessionStorage.removeItem(recoveryStorageKey); } catch {}
+  }, [subscription.hasLiveSubscription, isLoading, isError, recoveryStorageKey]);
   const requestKeys = useRef(new Map());
   const payPalActionInFlight = useRef(false);
   const variant = useMemo(
@@ -218,7 +235,7 @@ export default function PricingPlans({
       navigate(`/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`);
       return;
     }
-    if (payPalActionInFlight.current || resumingPayPal || subscription.hasPaidAccess) return;
+    if (payPalActionInFlight.current || resumingPayPal || subscription.hasLiveSubscription) return;
     payPalActionInFlight.current = true;
     setResumingPayPal(true);
     try {
@@ -456,7 +473,7 @@ export default function PricingPlans({
           </div>
         )}
 
-        {checkoutRecoveryNeeded && !subscription.hasPending && !paidSubscriber && (
+        {checkoutRecoveryNeeded && !subscription.hasPending && !liveSubscriber && (
           <div className="mx-auto mt-8 max-w-2xl rounded-xl border border-primary/40 bg-primary/5 p-4 text-center" role="status">
             <p className="font-semibold">PayPal checkout needs a billing review.</p>
             <p className="mt-2 text-sm text-muted-foreground">The previous checkout result could not be confirmed. You can check whether PayPal recognizes an earlier approval, or review billing in Settings. Neither action creates a new subscription.</p>
@@ -471,7 +488,7 @@ export default function PricingPlans({
           </div>
         )}
 
-        {isAuthenticated && checkoutFailure?.ownerId === user?.id && !checkoutRecoveryNeeded && !subscription.hasPending && !paidSubscriber && (
+        {isAuthenticated && checkoutFailure?.ownerId === user?.id && !checkoutRecoveryNeeded && !subscription.hasPending && !liveSubscriber && (
           <div className="mx-auto mt-8 max-w-2xl rounded-xl border border-destructive/40 bg-card p-4 text-center" role="alert">
             <p className="font-semibold">Checkout could not be started</p>
             <p className="mt-2 text-sm text-muted-foreground">Your subscription has not been confirmed. Check your billing status before selecting a plan again. Checking status does not start a payment.</p>

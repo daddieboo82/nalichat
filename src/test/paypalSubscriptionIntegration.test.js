@@ -76,7 +76,7 @@ describe('PayPal subscription integration contracts', () => {
     expect(ui).toContain('Continue existing PayPal approval');
     // Pending billing must stay blocked until on-demand provider verification
     // clears a terminal agreement. Never disable the fraud/duplicate guard.
-    expect(ui).toContain('isCheckoutPaused={isAuthenticated && (isError || subscription.hasPending)}');
+    expect(ui).toContain('isCheckoutPaused={isAuthenticated && (isError || subscription.hasPending || checkoutRecoveryNeeded)}');
     const statusCheck = await read('base44/functions/checkSubscriptionStatus/entry.ts');
     expect(statusCheck).toContain('await reconcilePendingPayPal(subscriptionEntity, subs)');
     expect(statusCheck).toContain("if (subscription.provider !== 'paypal' || subscription.status !== 'pending') return false;");
@@ -89,7 +89,7 @@ describe('PayPal subscription integration contracts', () => {
     expect(ui).toContain('onBillingReview={() => navigate("/settings")}');
     expect(ui).toContain('disabled={isStarting || isCurrent || isPaidSubscriber}');
     expect(ui).not.toContain('disabled={isStarting || isCurrent || isPaidSubscriber || isCheckoutPaused}');
-    expect(ui).toContain('isCheckoutPaused={isAuthenticated && (isError || subscription.hasPending)}');
+    expect(ui).toContain('isCheckoutPaused={isAuthenticated && (isError || subscription.hasPending || checkoutRecoveryNeeded)}');
     expect(ui).toContain('if (subscription.hasPending) {');
     expect(ui).toContain('setCheckoutRecoveryNeeded(true)');
     expect(ui).toContain('await startSubscriptionCheckout({');

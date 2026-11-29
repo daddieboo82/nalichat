@@ -199,6 +199,21 @@ describe("pricing plans", () => {
     expect(mockStartCheckout).toHaveBeenCalledTimes(1);
   });
 
+  it("restores the recovery lock after reload only for the same account", async () => {
+    mockStartCheckout.mockRejectedValueOnce(Object.assign(new Error("Checkout unavailable"), { code: "PAYPAL_CHECKOUT_UNCERTAIN" }));
+    const initial = renderPricing();
+    fireEvent.click(screen.getAllByRole("button", { name: "Continue to PayPal" })[0]);
+    await screen.findByText("PayPal checkout needs a billing review.");
+    initial.unmount();
+    const reloaded = renderPricing();
+    expect(screen.getAllByRole("button", { name: "Review existing billing" })).toHaveLength(2);
+    reloaded.unmount();
+    mockAuth.current = { isAuthenticated: true, user: { id: "different-user" } };
+    renderPricing();
+    expect(screen.getAllByRole("button", { name: "Continue to PayPal" })).toHaveLength(2);
+    expect(mockStartCheckout).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps temporary failure instructions visible and refreshes billing without paying", async () => {
     mockStartCheckout.mockRejectedValueOnce(new Error("Temporary service failure"));
     renderPricing();

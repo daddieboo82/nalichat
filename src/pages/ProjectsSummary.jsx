@@ -165,6 +165,8 @@ export default function ProjectsSummary() {
       } catch (err) {
         if (!cancelled) {
           console.error("Projects summary load failed:", err);
+          setData({ projects: [], milestones: [], sharedFiles: [] });
+          setDataOwnerId(requestedUserId);
           setLoadError(true);
         }
       } finally {
@@ -208,7 +210,11 @@ export default function ProjectsSummary() {
     );
   }
 
-  const visibleProjects = data.projects.filter((project) => {
+  const sessionTime = project => Date.parse(project.studio_state?.saved_at || project.updated_date || project.created_date || "") || 0;
+  const hasAudio = project => Array.isArray(project.studio_state?.tracks) && project.studio_state.tracks.some(track => track?.audioUrl || track?.file_url);
+  const sortedProjects = [...data.projects].sort((a, b) => Number(hasAudio(b)) - Number(hasAudio(a)) || sessionTime(b) - sessionTime(a));
+  const recentSession = sortedProjects.find(hasAudio);
+  const visibleProjects = sortedProjects.filter((project) => {
     const term = projectSearch.trim().toLowerCase();
     if (!term) return true;
     return [project.title, project.description, project.status].some(value => String(value || '').toLowerCase().includes(term));
@@ -219,13 +225,19 @@ export default function ProjectsSummary() {
       <div className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="mb-2 text-2xl font-heading font-bold tracking-tight sm:text-3xl">Projects</h1>
-          <p className="text-muted-foreground">Open a project to see its milestones and shared files.</p>
+          <p className="text-muted-foreground">Open saved recordings in Studio or manage project milestones and shared files.</p>
         </div>
         <Button onClick={() => setShowNewProject(true)} className="ui-hover min-h-11 shrink-0 gap-2 rounded-xl font-semibold shadow-lg shadow-primary/10">
           <Plus className="w-4 h-4" /> New Project
         </Button>
       </div>
 
+      {recentSession && <section aria-label="Recent Studio session" className="mb-6 rounded-2xl border border-primary/30 bg-primary/5 p-4 sm:p-5">
+        <p className="text-xs font-semibold uppercase tracking-wide text-primary">Pick up where you left off</p>
+        <h2 className="mt-2 break-words text-lg font-bold">{recentSession.title || "Untitled Project"}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Continue your saved audio session.</p>
+        <Button className="mt-3 min-h-12 w-full gap-2 sm:w-auto" onClick={() => navigate(`/studio?room=${recentSession.id}`)}><FolderOpen className="h-4 w-4"/> Resume Last Session</Button>
+      </section>}
       {data.projects.length > 0 && (
         <div className="relative mb-6">
           <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -237,7 +249,8 @@ export default function ProjectsSummary() {
         <div className="ui-surface rounded-2xl border border-border/60 bg-card/50 px-5 py-12 text-center backdrop-blur-xl">
           <FolderOpen className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
           <h2 className="text-xl font-semibold mb-2">No projects yet</h2>
-          <p className="text-muted-foreground">Use New Project to start a collaboration.</p>
+          <p className="text-muted-foreground">Start recording in Studio or create a collaborative project.</p>
+          <Button className="mt-4 min-h-12" onClick={() => navigate("/studio")}>Start Recording</Button>
         </div>
       ) : (
         <div className="space-y-6 pb-12">
@@ -335,6 +348,10 @@ export default function ProjectsSummary() {
                     </div>
                   </CardHeader>
                   <CardContent className="p-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 p-4">
+                      <span className="text-xs text-muted-foreground">{hasAudio(project) ? "Saved audio session" : "Project workspace"}</span>
+                      <Button className="min-h-11 gap-2" onClick={e => { e.stopPropagation(); navigate(`/studio?room=${project.id}`); }}><FolderOpen className="h-4 w-4"/> Open in Studio</Button>
+                    </div>
                     <div className="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-border/50">
                       
                       {/* Milestones Column */}

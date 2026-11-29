@@ -12,6 +12,7 @@ describe('projects summary load errors', () => {
 
     expect(source).toContain('const [loadError, setLoadError] = useState(false);');
     expect(source).toContain('setLoadError(true)');
+    expect(source).toMatch(/catch \(err\) \{[\s\S]*?setDataOwnerId\(requestedUserId\);\s*setLoadError\(true\);/);
     expect(source).toContain('Projects unavailable');
     expect(source).toContain("We couldn't load your projects. Refresh and try again.");
   });

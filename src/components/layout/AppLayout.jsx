@@ -26,9 +26,9 @@ export default function AppLayout() {
   const [showHelp, setShowHelp] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
   const [showMessage, setShowMessage] = useState(false);
-  const { user, authChecked } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   // The public homepage already provides its own header and signup controls.
-  const isPublicHome = location.pathname === '/' && authChecked && !user;
+  const isPublicHome = location.pathname === '/' && !(isAuthenticated && user);
   const { subscription, hasPaidAccess, isLoading: subscriptionLoading, isError: subscriptionError } = useSubscription();
   const billingReviewNeeded = subscriptionError || subscription.hasPending;
   const lastUserIdRef = useRef(user?.id || null);

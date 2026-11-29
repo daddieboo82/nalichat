@@ -166,6 +166,14 @@ describe('home, navigation, and recovery flows', () => {
     expect(screen.getByRole('heading', { name: /Record your next track.*Create together/i })).toBeTruthy();
   });
 
+  it('renders the lightweight landing while session discovery is pending', () => {
+    mockAuthState.current = { ...mockAuthState.current, authChecked: false };
+    renderWithProviders(<Home />);
+    expect(screen.getByRole('heading', { name: /Record your next track.*Create together/i })).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Creator quick actions' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Log in' })).toBeTruthy();
+  });
+
   it('offers direct first actions after the current user completes setup', () => {
     mockAuthState.current = {
       ...mockAuthState.current,

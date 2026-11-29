@@ -291,7 +291,7 @@ export default function Home() {
   const lastVisitedWorld = user ? getLastVisitedWorld(user.id) : null;
 
   // A focused public landing page; the authenticated home below remains unchanged.
-  if (!user && authChecked) {
+  if (!user) {
     return (
       <main className="nali-landing relative min-h-[100dvh] overflow-hidden bg-background text-foreground">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">

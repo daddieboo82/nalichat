@@ -215,6 +215,10 @@ export default function Studio() {
   const lastSavedStudioProjectRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const waveformTransportBusyRef = useRef(false);
+  useLayoutEffect(() => {
+    waveformTransportBusyRef.current = isPlaying || isRecording;
+  }, [isPlaying, isRecording]);
   const currentTimeRef = useRef(0);
   const timeDisplayRef = useRef(null);
   const recordingIndicatorRefs = useRef({});
@@ -844,12 +848,12 @@ export default function Studio() {
       if (!initialTracks.some(needsStudioWaveformRefresh)) return;
       void recoverSavedWaveforms(initialTracks).then(recoveredTracks => {
         if (cancelled || historyEpochRef.current !== epoch ||
-            studioSaveInFlightRef.current || microphoneStartupRef.current.pending ||
+            waveformTransportBusyRef.current || studioSaveInFlightRef.current || microphoneStartupRef.current.pending ||
             recordingFinalizeInFlightRef.current) return;
         if (!recoveredTracks.some((track, index) => track !== initialTracks[index])) return;
         setTracks(current => {
           if (cancelled || historyEpochRef.current !== epoch || current !== initialTracks ||
-              studioSaveInFlightRef.current || microphoneStartupRef.current.pending ||
+              waveformTransportBusyRef.current || studioSaveInFlightRef.current || microphoneStartupRef.current.pending ||
               recordingFinalizeInFlightRef.current) return current;
           return recoveredTracks;
         });

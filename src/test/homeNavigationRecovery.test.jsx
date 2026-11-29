@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Home from '@/pages/Home';
@@ -162,6 +162,7 @@ describe('home, navigation, and recovery flows', () => {
     expect(screen.queryByRole('button', { name: 'Immersive Onboarding' })).toBeNull();
     expect(screen.getAllByRole('link', { name: /Get started|Create your free account/i })).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Log in' }).getAttribute('href')).toBe('/login');
+    expect(screen.queryByRole('navigation', { name: 'Creator quick actions' })).toBeNull();
     expect(screen.getByRole('heading', { name: /Everything you create.*One creative universe/i })).toBeTruthy();
   });
 
@@ -197,6 +198,10 @@ describe('home, navigation, and recovery flows', () => {
 
     expect(screen.getByText('NaliBase')).toBeTruthy();
     expect(screen.getByText('Where do you want to go?')).toBeTruthy();
+    const quick = within(screen.getByRole('navigation', { name: 'Creator quick actions' }));
+    expect(quick.getByRole('link', { name: /Start Recording/ }).getAttribute('href')).toBe('/studio');
+    expect(quick.getByRole('link', { name: /My Sessions/ }).getAttribute('href')).toBe('/projects-summary');
+    expect(quick.getByRole('link', { name: /Messages/ }).getAttribute('href')).toBe('/messages');
     for (const [world, label, path] of [
       ['CONNECT', 'Messages', '/messages'],
       ['CREATE', 'Studio', '/studio'],

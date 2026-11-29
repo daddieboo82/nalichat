@@ -7,7 +7,7 @@ import {
   MessageSquare, Music, BarChart3, Sparkles,
   Trophy, ArrowRight, Zap, Shield, Star,
   Headphones, Wand2, FileAudio, ChevronRight, UserCircle, Video, Layers, ShoppingCart,
-  SlidersHorizontal, Tag, FolderKanban, MapPin
+  SlidersHorizontal, Tag, FolderKanban, MapPin, Mic, FolderOpen
 } from "lucide-react";
 import { motion } from "framer-motion";
 import QuickStartGuide from "@/components/home/QuickStartGuide";
@@ -377,6 +377,18 @@ export default function Home() {
               </p>
               <h2 className="mt-2 text-center font-heading text-3xl font-black sm:text-5xl">Where do you want to go?</h2>
               <p className="mx-auto mt-3 max-w-2xl text-center text-sm text-muted-foreground sm:text-base">Choose a tool to open it directly.</p>
+              <nav aria-label="Creator quick actions" className="mx-auto mt-5 grid max-w-3xl grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+                {[
+                  { label: "Start Recording", detail: "Open Studio", path: "/studio", action: "quick_record", Icon: Mic, primary: true },
+                  { label: "My Sessions", detail: "Saved recordings", path: "/projects-summary", action: "quick_sessions", Icon: FolderOpen },
+                  { label: "Messages", detail: "Connect with creators", path: "/messages", action: "quick_messages", Icon: MessageSquare },
+                ].map(({ label, detail, path, action, Icon, primary }) => (
+                  <Link key={path} to={path} onClick={() => trackProductEvent("post_login_action", { user_id: user.id, source: "home_quick_actions", action, route: path })} className={`flex min-h-16 min-w-0 items-center gap-2 rounded-xl border px-3 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${primary ? "col-span-2 border-primary bg-primary text-primary-foreground sm:col-span-1" : "border-border bg-card/80 hover:border-primary/50"}`}>
+                    <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0"><span className="block text-sm font-bold leading-tight">{label}</span><span className={`mt-1 block text-xs leading-tight ${primary ? "opacity-90" : "text-muted-foreground"}`}>{detail}</span></span>
+                  </Link>
+                ))}
+              </nav>
               <div className="mx-auto mt-6 max-w-3xl" aria-label="NaliBase Central Plaza map">
                 <div className="flex items-center justify-center gap-2 text-[10px] font-black uppercase tracking-[0.22em] text-foreground/45">
                   <span className="h-px flex-1 bg-gradient-to-r from-transparent to-white/15" />

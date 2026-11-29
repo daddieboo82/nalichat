@@ -11,7 +11,15 @@ describe('credit-spending workflow authorization', () => {
     const source = await readText('base44/functions/naliHealthCheck/entry.ts');
     expect(source).toContain('SCHEDULE_KEY_SHA256');
     expect(source).toContain('validScheduleKey(body?.workflow_key)');
-    expect(source.indexOf('validScheduleKey(body?.workflow_key)')).toBeLessThan(source.indexOf('integrations.Core.InvokeLLM'));
+    expect(source).not.toContain('integrations.Core.InvokeLLM');
+    expect(source).toContain("Forbidden: invalid scheduler credential");
+    expect(source).toContain('if (!isScheduledHealthCheckWindow())');
+    expect(source).toContain('if (!scheduledRate.allowed)');
+    const credential = source.indexOf('validScheduleKey(body?.workflow_key)');
+    const firstDataRead = source.indexOf('entities.ArtPost.list(');
+    expect(credential).toBeGreaterThan(0);
+    expect(firstDataRead).toBeGreaterThan(credential);
+    expect(source.indexOf('entities.Notification.create(')).toBeGreaterThan(firstDataRead);
     expect(source.indexOf('validScheduleKey(body?.workflow_key)')).toBeLessThan(source.indexOf('integrations.Core.SendEmail'));
   });
 

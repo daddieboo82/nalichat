@@ -10,7 +10,9 @@ describe('Studio PC handoff rejects stale cloud snapshots',()=>{
   expect(save).toContain('lastSavedStudioProjectRef.current = targetProjectId;');
   const warning=save.indexOf('if (saveBecameStale) {\n        // The prior snapshot');
   expect(warning).toBeGreaterThan(save.indexOf('lastSavedStudioProjectRef.current = targetProjectId;'));
-  expect(save.slice(warning,warning+500)).toContain('return false;');
+  const staleBranchEnd=save.indexOf('\n      }',warning);
+  expect(staleBranchEnd).toBeGreaterThan(warning);
+  expect(save.slice(warning,staleBranchEnd)).toContain('return false;');
   expect(save.indexOf('toast.success(',warning)).toBeGreaterThan(save.indexOf('return false;',warning));
  });
  it('does not generate or advertise a PC handoff link after a stale save',async()=>{

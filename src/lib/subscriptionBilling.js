@@ -127,6 +127,7 @@ export async function startSubscriptionCheckout({
 // provider subscription is created by this action.
 export async function resumePendingPayPalApproval({
   expectedUserId,
+  source = "paypal_recovery",
   invoke = base44.functions.invoke,
   redirect = (url) => window.location.assign(url),
 } = {}) {
@@ -151,6 +152,7 @@ export async function resumePendingPayPalApproval({
   try {
     sessionStorage.setItem(CHECKOUT_SUBSCRIPTION_ID_KEY, payload.subscriptionId);
   } catch { /* Some browsers restrict storage; paid access is still server-verified. */ }
+  try { trackProductEvent("paypal_approval_link_verified", { source, user_id: expectedUserId || payload.userId }); } catch {}
   redirect(checkoutUrl.toString());
   return payload;
 }

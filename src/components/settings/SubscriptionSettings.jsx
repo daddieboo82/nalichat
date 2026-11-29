@@ -49,10 +49,14 @@ export default function SubscriptionSettings() {
     try {
       const result = await refetch();
       if (result?.error || !result?.data) throw new Error("Unable to refresh billing status");
+      trackPaywallEvent(result.data.hasPaidAccess ? "paypal_recovery_access_verified" : "paypal_recovery_access_unresolved", { source: "settings", outcome: result.data.hasPaidAccess ? "access_verified" : result.data.hasPending ? "pending" : "no_pending" }, user?.id);
       if (result.data.hasPaidAccess) toast.success("Your subscription access has been verified.");
       else if (!result.data.hasPending) toast.info("Billing status refreshed. Review your available plans.");
       else toast.info("PayPal confirmation is still outstanding. Contact billing support if this persists.");
-    } catch (err) { toast.error(err?.message || "Unable to refresh billing status"); }
+    } catch (err) {
+      trackPaywallEvent("paypal_recovery_access_unresolved", { source: "settings", outcome: "verification_error" }, user?.id);
+      toast.error(err?.message || "Unable to refresh billing status");
+    }
     finally { setRefreshingBilling(false); }
   };
   const checkPayment = async () => {
@@ -80,7 +84,9 @@ export default function SubscriptionSettings() {
         throw new Error(payload?.error || "PayPal status review could not be completed");
       }
       setPendingReview(payload);
+      trackPaywallEvent("paypal_recovery_status_checked", { source: "settings", outcome: "status_checked" }, user.id);
     } catch (err) {
+      trackPaywallEvent("paypal_recovery_status_failed", { source: "settings", outcome: "verification_error" }, user.id);
       toast.error(err?.response?.data?.error || err?.message || "PayPal status review is unavailable.");
     } finally {
       setCheckingPending(false);
@@ -94,8 +100,10 @@ export default function SubscriptionSettings() {
     try {
       // This backend checks every earlier agreement and redirects ONLY to
       // one still-valid, customer-owned PayPal approval. No new billing created.
-      await resumePendingPayPalApproval({ expectedUserId: user.id });
+      trackPaywallEvent("paypal_approval_resume_click", { source: "settings" }, user.id);
+      await resumePendingPayPalApproval({ expectedUserId: user.id, source: "settings" });
     } catch (err) {
+      trackPaywallEvent("paypal_approval_resume_failed", { source: "settings", outcome: "recovery_failed" }, user.id);
       toast.error(err?.response?.data?.error || err?.message ||
         "The earlier PayPal approval could not be verified. Contact billing support before starting another subscription.");
       setResumingApproval(false);

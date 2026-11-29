@@ -219,9 +219,10 @@ export default function PricingPlans({
     payPalActionInFlight.current = true;
     setResumingPayPal(true);
     try {
-      trackPaywallEvent("paypal_approval_resume_click", { source: upgradeSource || "pricing" });
-      await resumePendingPayPalApproval({ expectedUserId: user?.id });
+      trackPaywallEvent("paypal_approval_resume_click", { source: "pricing" }, user?.id);
+      await resumePendingPayPalApproval({ expectedUserId: user?.id, source: "pricing" });
     } catch (error) {
+      trackPaywallEvent("paypal_approval_resume_failed", { source: "pricing", outcome: "recovery_failed" }, user?.id);
       const message = String(error?.response?.data?.error || error?.data?.error || error?.message || "We could not resume your earlier PayPal approval.");
       if (/reconciliation|required|not found|could not be verified|review/i.test(message)) setCheckoutRecoveryNeeded(true);
       toast.error(message + " If the agreement cannot be verified, contact billing support before starting another checkout.");

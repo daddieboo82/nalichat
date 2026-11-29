@@ -102,14 +102,14 @@ Deno.serve(async (req) => {
       }
     }
 
-    // --- Gather a lightweight snapshot of app data ---
+    // --- Paginate accounts and billing; sample recent content ---
     const [artPosts, projects, tracks, sharedFiles, subscriptions, users, admins] = await Promise.all([
       base44.asServiceRole.entities.ArtPost.list('-created_date', 200),
       base44.asServiceRole.entities.Project.list('-created_date', 200),
       base44.asServiceRole.entities.Track.list('-created_date', 200),
       base44.asServiceRole.entities.SharedFile.list('-created_date', 200),
-      base44.asServiceRole.entities.Subscription.list('-created_date', 200),
-      base44.asServiceRole.entities.User.list('-created_date', 200),
+      listAllRows(base44.asServiceRole.entities.Subscription, {}, '-created_date'),
+      listAllRows(base44.asServiceRole.entities.User, {}, '-created_date'),
       listAllRows(
         base44.asServiceRole.entities.User,
         { role: 'admin' },
@@ -122,8 +122,8 @@ Deno.serve(async (req) => {
       projects: projects.length >= 200,
       tracks: tracks.length >= 200,
       sharedFiles: sharedFiles.length >= 200,
-      subscriptions: subscriptions.length >= 200,
-      users: users.length >= 200,
+      subscriptions: false,
+      users: false,
     };
     const partialSnapshot = Object.values(snapshotTruncated).some(Boolean);
 
@@ -151,65 +151,63 @@ Deno.serve(async (req) => {
     );
     if (staleTrials.length) issues.push(`${staleTrials.length} Subscription(s) still have a trial status but the trial end date has passed.`);
 
-    const usersNoOnboarding = users.filter(u => !u.onboarding_completed);
+    const members = users.filter(u => u.role !== 'admin');
+    const usersNoOnboarding = members.filter(u => u.onboarding_completed !== true);
+    const completed = members.length - usersNoOnboarding.length;
+    const reminded = usersNoOnboarding.filter(u => !!u.reengagement_sent_at).length;
+    const active = subscriptions.filter(s => s.status === 'active');
+    const activePayPal = active.filter(s => s.provider === 'paypal');
+    const pendingPayPal = subscriptions.filter(s => s.provider === 'paypal' && s.status === 'pending');
+    const statusCounts = subscriptions.reduce((counts, s) => {
+      const status = String(s.status || 'unknown');
+      counts[status] = (counts[status] || 0) + 1;
+      return counts;
+    }, Object.create(null));
     if (usersNoOnboarding.length) issues.push(`${usersNoOnboarding.length} user(s) have not completed onboarding.`);
 
-    // --- Ask Nali (LLM) to summarize issues + suggest enhancements ---
+    // --- Build a factual report without generated numerical claims ---
     const dataSummary = `
-App data snapshot (most recent records):
-- Users: ${users.length}
+App data snapshot (paginated accounts and subscriptions; recent content records):
+- Registered accounts: ${users.length} (paginated)
+- Non-admin accounts: ${members.length}
+- Onboarding completed: ${completed} (${members.length ? (100 * completed / members.length).toFixed(1) : '0.0'}%)
+- Onboarding incomplete: ${usersNoOnboarding.length}
+- Incomplete accounts with reminder timestamp: ${reminded}; without timestamp: ${usersNoOnboarding.length - reminded}
+- Reminder timestamps do not establish email delivery.
 - ArtPosts: ${artPosts.length}
 - Projects: ${projects.length}
 - Tracks: ${tracks.length}
 - SharedFiles: ${sharedFiles.length}
-- Subscriptions: ${subscriptions.length}
+- Subscription records (all statuses, paginated): ${subscriptions.length}
+- Status breakdown: ${JSON.stringify(statusCounts)}
+- Active subscription records (all providers): ${active.length}
+- Active PayPal subscription records: ${activePayPal.length}
+- Distinct accounts with active PayPal records: ${new Set(activePayPal.map(s => s.user_id).filter(Boolean)).size}
+- Pending PayPal subscription records: ${pendingPayPal.length}
+- Database status is not independent PayPal payment verification.
+- Standalone Track records may omit recordings embedded in saved Studio sessions.
 
 Detected data issues in this snapshot:
 ${issues.length ? issues.map(i => `- ${i}`).join('\n') : '- None detected in the sampled rows'}
 
 Snapshot coverage:
-- This is a lightweight recent-record sample, not a full-database audit.
+- Content collections use a lightweight recent-record sample, not a full-database audit. Account and subscription counts use pagination.
 - One or more collections reached the 200-row sample cap: ${partialSnapshot ? 'yes' : 'no'}
 - Truncation flags: ${JSON.stringify(snapshotTruncated)}
 `.trim();
 
-    let llmResult: any;
-    try {
-      llmResult = await base44.asServiceRole.integrations.Core.InvokeLLM({
-      prompt: `You are Nali, the AI assistant for NaliBase (an entertainment and creativity universe). This is your weekly app health report for the app owner. Based on the data snapshot below, write a concise, friendly report that:
-1. Summarizes any concrete issues that need fixing (use the detected issues).
-2. Clearly states that this is a lightweight recent-record snapshot, not a complete database audit, whenever any truncation flag is true.
-3. Suggests 2-4 practical enhancements or things worth keeping an eye on, based on usage patterns.
-Keep it short, scannable, and actionable. Address the owner directly.
+    // Keep all reported facts deterministic; never let generated prose overwrite counts.
+    const recommendations = [
+      usersNoOnboarding.length ? 'Review required onboarding steps and reminder eligibility; keep the welcome tour optional.' : 'Monitor onboarding completion and first-session activation.',
+      'Review pending PayPal approvals and verify payments with the provider before reporting revenue.',
+      'Offer creators an optional progress-sharing action after saving a project.',
+      'Measure durable Studio recordings as well as standalone Track records before judging recording adoption.',
+    ];
+    const headline = issues.length ? 'Weekly app health check: issues detected' : 'Weekly app health check complete';
+    const report = dataSummary + '\n\nRecommended actions:\n' + recommendations.map(item => '- ' + item).join('\n');
+    const needsAttention = issues.length > 0 || pendingPayPal.length > 0;
 
-${dataSummary}`,
-      response_json_schema: {
-        type: 'object',
-        properties: {
-          headline: { type: 'string', description: 'One-line summary of app health' },
-          report: { type: 'string', description: 'The full markdown report body' },
-          needs_attention: { type: 'boolean', description: 'True if there are issues that need fixing' },
-        },
-        required: ['headline', 'report', 'needs_attention'],
-      },
-    });
-
-    } catch (error) {
-      const detail = String((error as any)?.message || error || '');
-      if (!/limit of integrations for this month/i.test(detail)) throw error;
-      console.warn('AI health report unavailable due to integration quota; sending factual snapshot');
-      llmResult = {
-        headline: issues.length ? 'Weekly app health check: issues detected' : 'Weekly app health check complete',
-        report: dataSummary,
-        needs_attention: issues.length > 0,
-      };
-    }
-
-    const headline = llmResult?.headline || 'Weekly app health check complete';
-    const report = llmResult?.report || dataSummary;
-    const needsAttention = !!llmResult?.needs_attention || issues.length > 0;
-
-    // --- Notify admins without requiring a full user-table scan ---
+    // --- Notify explicitly queried admin recipients ---
     await Promise.all(
       admins.map(admin =>
         base44.asServiceRole.entities.Notification.create({

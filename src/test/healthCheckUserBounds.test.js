@@ -7,10 +7,11 @@ async function readText(path) {
 }
 
 describe('health-check user scan bounds', () => {
-  it('uses a bounded user snapshot and paginates admin recipients', async () => {
+  it('paginates account counts, subscription counts, and admin recipients', async () => {
     const source = await readText('base44/functions/naliHealthCheck/entry.ts');
 
-    expect(source).toContain("User.list('-created_date', 200)");
+    expect(source).toContain("listAllRows(base44.asServiceRole.entities.User, {}, '-created_date')");
+    expect(source).toContain("listAllRows(base44.asServiceRole.entities.Subscription, {}, '-created_date')");
     expect(source).toContain('async function listAllRows(');
     expect(source).toContain("{ role: 'admin' }");
     expect(source).toContain('for (let skip = 0; ; skip += pageSize)');

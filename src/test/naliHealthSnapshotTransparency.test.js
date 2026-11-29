@@ -14,3 +14,16 @@ describe('Nali health snapshot transparency', () => {
     expect(s).toContain('snapshotTruncated,');
   });
 });
+
+describe('deterministic weekly metrics', () => {
+  it('separates totals from active PayPal records and does not generate factual counts with AI', async () => {
+    const s = await readFile('base44/functions/naliHealthCheck/entry.ts', 'utf8');
+    expect(s).toContain('Subscription records (all statuses, paginated)');
+    expect(s).toContain("subscriptions.filter(s => s.status === 'active')");
+    expect(s).toContain("active.filter(s => s.provider === 'paypal')");
+    expect(s).toContain('Database status is not independent PayPal payment verification');
+    expect(s).toContain("users.filter(u => u.role !== 'admin')");
+    expect(s).toContain('Reminder timestamps do not establish email delivery');
+    expect(s).not.toContain('InvokeLLM(');
+  });
+});

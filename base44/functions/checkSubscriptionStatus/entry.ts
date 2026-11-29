@@ -279,17 +279,13 @@ Deno.serve(async (req) => {
       trialEndDate: selected?.trial_end_date || null,
       now,
     });
-    // Only an actually open PayPal approval blocks a fresh checkout. Historic
-    // sandbox rows, environment mismatches and abandoned attempts must not
-    // disable the upgrade path indefinitely.
+    // An unresolved live agreement remains visible until provider reconciliation.
+    // Age is not evidence of cancellation, expiration or payment.
     const paypalEnvironment = (secrets.get('PAYPAL_ENVIRONMENT') || 'live').toLowerCase();
-    const pendingCutoff = Date.now() - 24 * 60 * 60 * 1000;
     const hasPending = subs.some((subscription) => {
       if (subscription.provider !== 'paypal' || subscription.status !== 'pending') return false;
       if (subscription.paypal_environment !== paypalEnvironment) return false;
-      if (typeof subscription.subscription_id !== 'string' || !subscription.subscription_id) return false;
-      const created = Date.parse(String(subscription.created_date || ''));
-      return Number.isFinite(created) && created > pendingCutoff;
+      return typeof subscription.subscription_id === 'string' && Boolean(subscription.subscription_id);
     });
     // Access and billing are separate questions: a canceled plan keeps access
     // until its period ends, but only a live, still-billing agreement may block

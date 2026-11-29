@@ -43,11 +43,9 @@ async function accessToken() {
 // atomic compare-and-set, so PayPal request idempotency is additionally
 // scoped to the account and UTC day to protect concurrent creation requests.
 // An abandoned checkout must never lock a customer out permanently. A claim is
-// recyclable once its earlier agreement is verified closed/absent at PayPal, or
+// recyclable once its earlier agreement is verified closed at PayPal, or
 // once the claim itself is older than this lease. Open agreements still block.
 const CHECKOUT_CLAIM_LEASE_MS = 30 * 60 * 1000;
-// An approval that PayPal never completed is treated as abandoned after a day.
-const ABANDONED_PENDING_MS = 24 * 60 * 60 * 1000;
 
 async function reservePayPalCheckout(
   users: any,
@@ -158,8 +156,7 @@ Deno.serve(async (req) => {
       if (typeof prior.checkout_request_key === 'string' && prior.checkout_request_key) {
         releasedClaimKeys.add(prior.checkout_request_key);
       }
-      // A pending row PayPal no longer holds is cleared so it stops showing as
-      // an unfinished checkout. Paid access is never affected.
+      // Only a verified closed agreement may release a pending record.
       if (prior.status !== 'pending' || typeof prior.id !== 'string') return;
       try {
         await base44.asServiceRole.entities.Subscription.update(prior.id, { status: 'ended' });
@@ -175,18 +172,16 @@ Deno.serve(async (req) => {
       openLocalStatuses.has(String(sub.status || '')))) {
       // An agreement recorded under another PayPal environment cannot be the
       // open agreement this checkout would duplicate.
+      if (prior.paypal_environment === "sandbox" && environment === "live") continue;
       if (prior.paypal_environment !== environment || !prior.paypal_plan_id) {
-        await releaseAbandoned(prior);
-        continue;
+        return Response.json({ error: "Previous PayPal billing needs account review", code: "PAYPAL_AGREEMENT_RECONCILIATION_REQUIRED" }, { status: 409 });
       }
       const lookup = await fetch(apiBase() + '/v1/billing/subscriptions/' + encodeURIComponent(prior.subscription_id), {
         headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
       });
-      // PayPal holds no such agreement under these credentials, so it cannot
-      // be billed again and must not block a fresh checkout.
+      // Missing under current credentials does not establish closure.
       if (lookup.status === 404 || lookup.status === 400) {
-        await releaseAbandoned(prior);
-        continue;
+        return Response.json({ error: "Previous PayPal agreement could not be verified. Contact billing support before starting another subscription.", code: "PAYPAL_AGREEMENT_RECONCILIATION_REQUIRED" }, { status: 409 });
       }
       if (!lookup.ok) return Response.json({ error: 'Unable to verify previous PayPal billing' }, { status: 503 });
       const remote = await lookup.json();
@@ -197,17 +192,6 @@ Deno.serve(async (req) => {
       }
       const providerStatus = String(remote?.status || '').toUpperCase();
       if (['CANCELLED', 'EXPIRED'].includes(providerStatus)) {
-        await releaseAbandoned(prior);
-        continue;
-      }
-      // An approval PayPal never activated for a day is abandoned. Let the
-      // customer start over instead of staying blocked indefinitely.
-      const createdAt = Date.parse(String(prior.created_date || ''));
-      const abandoned = prior.status === 'pending' &&
-        ['APPROVAL_PENDING', 'APPROVED', 'CREATED'].includes(providerStatus) &&
-        Number.isFinite(createdAt) && Date.now() - createdAt > ABANDONED_PENDING_MS;
-      if (abandoned) {
-        console.warn('Releasing abandoned PayPal approval', { subscriptionRecordId: prior.id });
         await releaseAbandoned(prior);
         continue;
       }

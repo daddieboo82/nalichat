@@ -21,7 +21,9 @@ import WelcomeTour from "@/components/onboarding/WelcomeTour";
 
 import { sounds } from "@/hooks/use-sound";
 import { useAuth } from "@/lib/AuthContext";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { base44 } from "@/api/base44Client";
+import { recentOwnedStudioSession } from "@/lib/recentOwnedStudioSession";
 import PullToRefresh from "@/components/layout/PullToRefresh";
 import Logo from "@/components/branding/Logo";
 import AdSlot from "@/components/ads/AdSlot";
@@ -232,6 +234,14 @@ export default function Home() {
   const navigate = useNavigate();
   const homepageViewTracked = useRef(false);
   const showFirstAction = Boolean(user?.id && location.state?.setupCompletedBy === user.id);
+  const { data: recentSession } = useQuery({
+    queryKey: ["home-recent-owned-studio", user?.id],
+    queryFn: () => recentOwnedStudioSession(base44.entities.Project, user.id),
+    enabled: Boolean(user?.id && authChecked && !showFirstAction),
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+  });
 
   // Preserve Google Ads and UTM attribution through the anonymous signup journey.
   useEffect(() => {
@@ -389,6 +399,11 @@ export default function Home() {
                   </Link>
                 ))}
               </nav>
+              {recentSession && <Link to={`/studio?room=${encodeURIComponent(recentSession.id)}`} onClick={() => trackProductEvent("post_login_action", { user_id: user.id, source: "home_quick_actions", action: "quick_resume_session", route: "/studio" })} className="mx-auto mt-3 flex min-h-16 max-w-3xl items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                <FolderOpen className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                <span className="min-w-0 flex-1"><span className="block text-sm font-bold">Resume Last Session</span><span className="block truncate text-xs text-muted-foreground">{recentSession.title}</span></span>
+                <ArrowRight className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+              </Link>}
               <div className="mx-auto mt-6 max-w-3xl" aria-label="NaliBase Central Plaza map">
                 <div className="flex items-center justify-center gap-2 text-[10px] font-black uppercase tracking-[0.22em] text-foreground/45">
                   <span className="h-px flex-1 bg-gradient-to-r from-transparent to-white/15" />

@@ -18,3 +18,14 @@ it('queues one pending reward and never mutates user XP',async()=>{
  expect(records.size).toBe(1);
  expect(entities.User.update).not.toHaveBeenCalled();
 });
+
+import { reviewCreatorReferralBatch } from '../../base44/shared/creatorReferralReward.ts';
+it('reviews only the authenticated inviter and queues no duplicate XP',async()=>{
+ const records=new Map();
+ const entities={CreatorReferral:{filter:vi.fn(async()=>[row,row,{...row,referrer_id:member.id}])},User:{get:vi.fn(async()=>member),update:vi.fn()},ArtPost:{filter:vi.fn(async()=>[post])},CreatorReferralReward:{create:vi.fn(async r=>{if(records.has(r.id))throw Error('duplicate');records.set(r.id,r)}),get:vi.fn(async id=>records.get(id))}};
+ expect(await reviewCreatorReferralBatch(entities,inviter,now)).toEqual({queued:1,pending:1,nextOffset:null});
+ expect(await reviewCreatorReferralBatch(entities,inviter,now)).toEqual({queued:0,pending:1,nextOffset:null});
+ expect(entities.CreatorReferral.filter).toHaveBeenCalledWith({referrer_id:inviter.id},'id',20,0);
+ expect(entities.User.update).not.toHaveBeenCalled();
+ await expect(reviewCreatorReferralBatch(entities,{...inviter,is_banned:true},now)).rejects.toThrow();
+});

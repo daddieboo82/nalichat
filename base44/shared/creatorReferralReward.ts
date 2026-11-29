@@ -28,3 +28,29 @@ export async function queueReferralReward(entities: any, row: any, inviter: any,
     throw error;
   }
 }
+
+// Only the authenticated inviter's own attributed referrals are considered.
+// Bounded batch per request; existing records are skipped without mutation.
+export async function reviewCreatorReferralBatch(entities: any, inviter: any, now = Date.now(), offset = 0) {
+  if (!isBase44EntityId(inviter?.id) || inviter.is_banned || inviter.role === 'admin' || inviter.onboarding_completed !== true || Date.parse(inviter.timeout_until || '') > now) throw new Error('Ineligible inviter');
+  if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000) throw new Error('Invalid offset');
+  const limit = 20;
+  const rows = await entities.CreatorReferral.filter({referrer_id:inviter.id},'id',limit,offset);
+  if (!Array.isArray(rows)) throw new Error('Invalid referrals');
+  let queued = 0, pending = 0;
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (row.referrer_id !== inviter.id || !isBase44EntityId(row.referred_id) || row.referred_id === inviter.id || seen.has(row.referred_id)) continue;
+    seen.add(row.referred_id);
+    const member = await entities.User.get(row.referred_id);
+    if (member?.id !== row.referred_id || member.onboarding_completed !== true || member.is_banned) continue;
+    const posts = await entities.ArtPost.filter({creator_id:member.id},'-created_date',100);
+    if (!Array.isArray(posts)) throw new Error('Invalid posts');
+    const post = posts.find((p:any)=>referralRewardCandidate(row,inviter,member,p,now));
+    if (!post) continue;
+    const result = await queueReferralReward(entities,row,inviter,member,post,now);
+    if (result.queued) queued++;
+    if (result.queued || result.duplicate) pending++;
+  }
+  return {queued,pending,nextOffset:rows.length === limit ? offset+limit : null};
+}

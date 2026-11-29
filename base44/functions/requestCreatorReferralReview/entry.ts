@@ -7,7 +7,7 @@ Deno.serve(async req => {
   try {
     if (req.method !== 'POST') return Response.json({error:'Method not allowed'}, {status:405});
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await base44.auth.me().catch(() => null);
     if (!user?.id) return Response.json({error:'Unauthorized'}, {status:401});
     if (user.is_banned || user.role === 'admin' || user.onboarding_completed !== true || Date.parse(user.timeout_until || '') > Date.now()) return Response.json({error:'Forbidden'}, {status:403});
     const body = await readJsonBodyLimited(req,8192);

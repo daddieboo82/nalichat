@@ -32,3 +32,11 @@ export function applyStudioWaveformRefresh(track, recovered) {
       ? { fullDuration: recovered.fullDuration } : {}),
   };
 }
+
+// Recognize only display-metadata changes, never a user edit or source replacement.
+export function isWaveformOnlyRefresh(before, after) {
+  if (!before || !after || !needsStudioWaveformRefresh(before) || after.waveformVersion !== STUDIO_WAVEFORM_VERSION || !after.waveform?.length) return false;
+  const expected = applyStudioWaveformRefresh(before, { waveform: after.waveform, fullDuration: after.fullDuration });
+  const keys = new Set([...Object.keys(expected), ...Object.keys(after)]);
+  return [...keys].every(key => Object.is(expected[key], after[key]));
+}

@@ -118,7 +118,7 @@ import { retriggerStudioMidiNote, finalizeStudioMidiNote } from '@/lib/studioMid
 import { studioMidiNoteKey, studioMidiSustainKey } from '@/lib/studioMidiInputKeys';
 import { drainStudioDisconnectedMidiNotes } from '@/lib/studioMidiDisconnect';
 import { studioRecoverMidiOnAudioFailure } from '@/lib/studioRecoverMidiOnAudioFailure';
-import { hydrateStudioTracks, needsStudioWaveformRefresh, applyStudioWaveformRefresh } from '@/lib/studioTrackPersistence';
+import { hydrateStudioTracks, needsStudioWaveformRefresh, applyStudioWaveformRefresh, isWaveformOnlyRefresh } from '@/lib/studioTrackPersistence';
 import { hasStudioSaveRevisionChanged } from '@/lib/studioSaveRevision';
 
 const createArmedVocalTrack = (id) => ({
@@ -839,6 +839,22 @@ export default function Studio() {
         return applyStudioWaveformRefresh(track, recovered.get(track.audioUrl));
       });
     };
+    // Apply only to the pristine session; never replace an edited track array.
+    const queueWaveformRecovery = (initialTracks, epoch) => {
+      if (!initialTracks.some(needsStudioWaveformRefresh)) return;
+      void recoverSavedWaveforms(initialTracks).then(recoveredTracks => {
+        if (cancelled || historyEpochRef.current !== epoch ||
+            studioSaveInFlightRef.current || microphoneStartupRef.current.pending ||
+            recordingFinalizeInFlightRef.current) return;
+        if (!recoveredTracks.some((track, index) => track !== initialTracks[index])) return;
+        setTracks(current => {
+          if (cancelled || historyEpochRef.current !== epoch || current !== initialTracks ||
+              studioSaveInFlightRef.current || microphoneStartupRef.current.pending ||
+              recordingFinalizeInFlightRef.current) return current;
+          return recoveredTracks;
+        });
+      }).catch(() => {});
+    };
     masterFxLoadedRef.current = false;
     setProjectLoading(true);
     setProjectLoadError(false);
@@ -890,7 +906,7 @@ export default function Studio() {
         // An explicitly saved empty track list is authoritative. Fall back
         // to legacy Track rows only when no modern track list was saved.
         if (Array.isArray(savedState?.tracks)) {
-          const hydrated = await recoverSavedWaveforms(hydrateStudioTracks(savedState.tracks));
+          const hydrated = hydrateStudioTracks(savedState.tracks);
           if (cancelled) return;
           if (spectralEnabled) resetSpectralTransport();
     historyEpochRef.current += 1;
@@ -900,6 +916,7 @@ export default function Studio() {
           setSelectedTrackIds([]);
           setFxTarget(null);
           setTracks(hydrated);
+          queueWaveformRecovery(hydrated, historyEpochRef.current);
           if (Number.isFinite(savedState.masterVolume)) setMasterVolume(savedState.masterVolume);
           if (savedState.timeSignature) setTimeSignature(savedState.timeSignature);
         } else {
@@ -907,7 +924,7 @@ export default function Studio() {
           if (cancelled) return;
           {
             // An empty cloud project must clear the previous session too.
-            const hydrated = await recoverSavedWaveforms(persistedTracks.map((track) => ({
+            const hydrated = persistedTracks.map((track) => ({
               id: track.id,
               _persistedTrackId: track.id,
               name: track.name,
@@ -931,7 +948,7 @@ export default function Studio() {
               elasticAudio: false,
               fadeIn: 0,
               fadeOut: 0,
-            })));
+            }));
             if (cancelled) return;
             if (spectralEnabled) resetSpectralTransport();
     historyEpochRef.current += 1;
@@ -941,6 +958,7 @@ export default function Studio() {
             setSelectedTrackIds([]);
             setFxTarget(null);
             setTracks(hydrated);
+          queueWaveformRecovery(hydrated, historyEpochRef.current);
           }
         }
 
@@ -1164,7 +1182,14 @@ export default function Studio() {
   // Keep save completion and audio callbacks aligned with committed edits.
   // A passive effect can lag a successful render when an upload resolves.
   useLayoutEffect(() => {
+    const priorTracks = tracksRef.current;
     tracksRef.current = tracks;
+    if (historyRef.current.length === 1 && historyIndexRef.current === 0 &&
+        historyRef.current[0] === priorTracks && priorTracks.length === tracks.length &&
+        tracks.every((track, index) => track === priorTracks[index] ||
+          isWaveformOnlyRefresh(priorTracks[index], track))) {
+      historyRef.current[0] = tracks;
+    }
   }, [tracks]);
 
   useEffect(() => {

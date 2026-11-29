@@ -86,7 +86,7 @@ describe("NaliStudio portable exports", () => {
   it("reads the latest committed track state when checking an in-flight save", async () => {
     const studio = await source();
     expect(studio).toContain("useEffect, useLayoutEffect, useRef");
-    expect(studio).toContain("useLayoutEffect(() => {\n    tracksRef.current = tracks;\n  }, [tracks]);");
+    expect(studio).toContain("tracksRef.current = tracks;");
     expect(studio).toContain("const editsDuringSave = tracksRef.current !== tracks");
     expect(studio).not.toContain("useEffect(() => {\n    tracksRef.current = tracks;\n  }, [tracks]);");
   });
@@ -135,7 +135,7 @@ describe("NaliStudio portable exports", () => {
     const loader = studio.slice(start, end);
     expect(loader).toContain("if (Array.isArray(savedState?.tracks))");
     expect(loader).not.toContain("savedState.tracks.length > 0");
-    expect(loader).toContain("const hydrated = await recoverSavedWaveforms(hydrateStudioTracks(savedState.tracks))");
+    expect(loader).toContain("const hydrated = hydrateStudioTracks(savedState.tracks)");
     expect(loader).toContain("const persistedTracks = await listPersistedTracks(roomId)");
   });
 
@@ -144,7 +144,7 @@ describe("NaliStudio portable exports", () => {
     const start = studio.indexOf("useEffect(() => {\n    if (!roomId || !user?.id)");
     const end = studio.indexOf("const handleStartBlank =", start);
     const loader = studio.slice(start, end);
-    expect(loader).toContain("const hydrated = await recoverSavedWaveforms(persistedTracks.map((track) => ({");
+    expect(loader).toContain("const hydrated = persistedTracks.map((track) => ({");
     expect(loader).not.toContain("if (persistedTracks.length > 0)");
     expect(loader).toContain("historyRef.current = [hydrated]");
     expect(loader).toContain("setTracks(hydrated)");

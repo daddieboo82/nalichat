@@ -163,7 +163,7 @@ describe('home, navigation, and recovery flows', () => {
     expect(screen.getAllByRole('link', { name: /Get started|Create your free account/i })).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Log in' }).getAttribute('href')).toBe('/login');
     expect(screen.queryByRole('navigation', { name: 'Creator quick actions' })).toBeNull();
-    expect(screen.getByRole('heading', { name: /Everything you create.*One creative universe/i })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Record your next track.*Create together/i })).toBeTruthy();
   });
 
   it('offers direct first actions after the current user completes setup', () => {

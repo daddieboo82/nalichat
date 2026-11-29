@@ -3457,6 +3457,14 @@ export default function Studio() {
     studioSaveInFlightRef.current = true;
     setStudioCloudSaving(true);
     const toastId = toast.loading("Saving Studio project...");
+    const saveOwnerId = user?.id;
+    const hasAudio = tracks.some(track => track?.audioUrl || track?.file_url || (Array.isArray(track?.playlists) && track.playlists.some(take => take?.audioUrl || take?.file_url)));
+    const recordSaveEvent = (event, reason) => {
+      if (!saveOwnerId || !hasAudio) return;
+      try { trackProductEvent(event, { user_id: saveOwnerId, source: "studio", ...(reason ? { reason } : {}) }); } catch {}
+    };
+    let saveStage = "track_validation";
+    recordSaveEvent("studio_audio_save_attempted");
     try {
       // The completed upload is reconciled by IDs, so reject ambiguous
       // identities before uploading any media or creating a project.
@@ -3478,6 +3486,7 @@ export default function Studio() {
           takeIds.add(takeId);
         }
       }
+      saveStage = "audio_upload";
       const portableTracks = [];
       // Take playlists can reference old performances independently of the
       // active waveform. Upload every transient source before persisting.
@@ -3526,6 +3535,7 @@ export default function Studio() {
         });
       }
 
+      saveStage = "project_create";
       const studioState = {
         version: 1,
         saved_at: new Date().toISOString(),
@@ -3566,6 +3576,7 @@ export default function Studio() {
         pendingStudioProjectRef.current = { id: project.id, owner: user.id, epoch: saveSessionEpoch };
       }
 
+      saveStage = "project_write";
       if (targetProjectId) {
         const saved = await base44.functions.invoke("mutateProject", {
           projectId: targetProjectId,
@@ -3590,6 +3601,7 @@ export default function Studio() {
         ) throw new Error("Project save was not confirmed.");
       }
 
+      saveStage = "save_confirmation";
       // This save persists the snapshot captured when the user clicked Save.
       // If they kept editing during the upload, never overwrite a newer local
       // recovery with that older snapshot (including deleting it for a
@@ -3669,12 +3681,11 @@ export default function Studio() {
         // The prior snapshot was committed, but its PC link must not be
         // advertised as containing edits made during the upload. This also
         // prevents Exit Studio from navigating away with unsaved changes.
+        recordSaveEvent("studio_audio_save_incomplete", "newer_edits");
         toast.warning('Saved the earlier Studio snapshot. Newer edits are not yet saved to My Sessions; save again before leaving or continuing on PC.', { id: toastId, duration: 9000 });
         return false;
       }
-      if (user?.id && portableTracks.some(track => track.audioUrl || track.file_url)) {
-        trackProductEvent("studio_audio_session_saved", { user_id: user.id, source: "studio" });
-      }
+      recordSaveEvent("studio_audio_session_saved");
       toast.success(
         localPersistenceFailed
           ? "Studio project saved to My Sessions. Local autosave is unavailable on this device."
@@ -3685,6 +3696,7 @@ export default function Studio() {
       );
       return true;
     } catch (e) {
+      recordSaveEvent("studio_audio_save_failed", saveStage);
       console.error("Studio save failed", e);
       const reason = typeof e?.message === "string" && e.message.trim()
         ? e.message.trim().slice(0, 240)

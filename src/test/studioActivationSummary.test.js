@@ -7,4 +7,17 @@ describe('recording diagnostics', () => {
  expect(result.matchedAccounts).toBe(1);expect(result.medianMinutes).toBe(4);expect(result.counts.studio_mic_requested).toBe(1);expect(result.failures).toEqual({permission_denied:1,other:1});
  });
  it('does not invent a duration when accounts cannot be linked',()=>expect(summarizeStudioActivation([]).medianMinutes).toBeNull());
+ it('separates save attempts, confirmed saves, failures and stale snapshots',()=>{
+ const result = summarizeStudioActivation([
+ {event_name:'studio_audio_save_attempted'}, {event_name:'studio_audio_session_saved'},
+ {event_name:'studio_audio_save_failed',metadata:{reason:'audio_upload'}},
+ {event_name:'studio_audio_save_failed',metadata:{reason:'private message'}},
+ {event_name:'studio_audio_save_incomplete',metadata:{reason:'newer_edits'}}]);
+ expect(result.counts.studio_audio_save_attempted).toBe(1);
+ expect(result.counts.studio_audio_session_saved).toBe(1);
+ expect(result.counts.studio_audio_save_failed).toBe(2);
+ expect(result.counts.studio_audio_save_incomplete).toBe(1);
+ expect(result.saveFailures).toEqual({audio_upload:1,other:1,newer_edits:1});
+ });
+
 });

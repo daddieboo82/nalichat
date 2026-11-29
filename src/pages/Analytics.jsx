@@ -787,6 +787,10 @@ export default function Analytics() {
                   <p className="font-semibold">Recording diagnostics</p>
                   {[["Microphone requests", "studio_mic_requested"], ["Recording starts", "studio_mic_started"], ["Microphone failures", "studio_mic_failed"], ["Capture failures", "studio_capture_failed"]].map(([label, key]) => <div key={key} className="flex justify-between gap-2"><span>{label}</span><strong>{recordingDiagnostics.counts[key]}</strong></div>)}
                   {Object.entries(recordingDiagnostics.failures).map(([reason, count]) => <div key={reason} className="flex justify-between gap-2 text-muted-foreground"><span>{reason.replaceAll("_", " ")}</span><span>{count}</span></div>)}
+                  <p className="pt-2 font-semibold">Audio session save diagnostics</p>
+                  {[["Save attempts", "studio_audio_save_attempted"], ["Confirmed audio saves", "studio_audio_session_saved"], ["Save failures", "studio_audio_save_failed"], ["Newer edits still unsaved", "studio_audio_save_incomplete"]].map(([label, key]) => <div key={key} className="flex justify-between gap-2"><span>{label}</span><strong>{recordingDiagnostics.counts[key]}</strong></div>)}
+                  {Object.entries(recordingDiagnostics.saveFailures).map(([reason, count]) => <div key={reason} className="flex justify-between gap-2 text-muted-foreground"><span>{reason.replaceAll("_", " ")}</span><span>{count}</span></div>)}
+                  <p className="text-muted-foreground">Save attempt tracking began with the new release; older successful saves may not have a corresponding attempt.</p>
                   <p>Median signup to first recording: <strong>{recordingDiagnostics.medianMinutes === null ? "Insufficient matched data" : `${recordingDiagnostics.medianMinutes.toFixed(1)} min`}</strong></p>
                   <p className="text-muted-foreground">{recordingDiagnostics.matchedAccounts} matched accounts in the selected period. Diagnostic counts are events, not unique users.</p>
                 </div>

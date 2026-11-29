@@ -14,6 +14,7 @@ import QuickStartGuide from "@/components/home/QuickStartGuide";
 import DonationButton from "@/components/home/DonationButton";
 import AffiliateLinksSection from "@/components/home/AffiliateLinksSection";
 import StudioTutorial from "@/components/home/StudioTutorial";
+import PublicStudioPreview from "@/components/home/PublicStudioPreview";
 import HowItWorks from "@/components/home/HowItWorks";
 import InteractiveWizard from "@/components/onboarding/InteractiveWizard";
 import WelcomeTour from "@/components/onboarding/WelcomeTour";
@@ -275,16 +276,18 @@ export default function Home() {
         </header>
         <section className="relative z-10 mx-auto grid min-h-[72vh] max-w-7xl items-center gap-8 px-5 pb-12 pt-4 sm:px-8 sm:pt-8 lg:grid-cols-[1.05fr_.95fr] lg:gap-16 lg:pb-24">
           <div className="max-w-2xl">
-            <h1 className="font-heading text-4xl font-black leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">Everything you create.<br /><span className="nali-landing-highlight text-primary">One creative universe.</span></h1>
-            <p className="mt-5 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">Record a track in Studio, message a collaborator, and keep your projects in one place.</p>
+            <h1 className="font-heading text-4xl font-black leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">Record your next track.<br /><span className="nali-landing-highlight text-primary">Create together.</span></h1>
+            <p className="mt-5 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">Record, mix and share your music in NaliStudio. Message collaborators and keep your projects together in NaliBase.</p>
             <div className="mt-6 flex flex-col sm:flex-row">
-              <Button size="lg" className="nali-landing-primary min-h-12 rounded-xl px-6 text-base font-bold" asChild><Link to="/register" onClick={() => trackProductEvent("signup_click", { source: "public_landing_hero", cta: "start_free" })}>Create your free account <ArrowRight className="ml-2 h-5 w-5" /></Link></Button>
+              <Button size="lg" className="nali-landing-primary min-h-12 rounded-xl px-6 text-base font-bold" asChild><Link to="/register?returnTo=%2Fstudio" onClick={() => trackProductEvent("signup_click", { source: "public_landing_hero", cta: "start_recording", target: "/studio" })}>Start Recording <ArrowRight className="ml-2 h-5 w-5" /></Link></Button>
             </div>
+            <Link to="/register" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline" onClick={() => trackProductEvent("signup_click", { source: "public_landing_hero", cta: "start_free" })}>Create your free account</Link>
             <Link to="/music-collaboration" onClick={() => trackProductEvent("homepage_demo_click", { source: "public_landing_hero", cta: "see_how_it_works" })} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
               See how NaliChat works before joining <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
           <div className="nali-landing-grid grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2"><PublicStudioPreview /></div>
             {[
               { icon: MessageSquare, title: "Connect", text: "Chat and collaborate with your people.", tone: "text-primary bg-primary/10" },
               { icon: Music, title: "Create", text: "Bring musical ideas into the Studio.", tone: "text-pink-400 bg-pink-400/10" },

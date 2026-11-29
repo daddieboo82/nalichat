@@ -33,6 +33,18 @@
     "processed_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "payment_failure_category": {
+      "type": "string",
+      "enum": [
+        "funding_declined",
+        "insufficient_funds",
+        "expired_instrument",
+        "payer_action_required",
+        "instrument_unavailable",
+        "unspecified"
+      ],
+      "description": "Bounded category from a signature-verified payment-failure event; no raw provider text."
     }
   },
   "required": [

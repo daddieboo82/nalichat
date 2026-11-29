@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.48';
 import { secrets } from 'base44:runtime';
+import { PAYMENT_FAILURE_CATEGORIES } from '../../shared/paypalFailureCategory.ts';
 import { consumeHourlyLimit } from '../../shared/rateLimit.ts';
 
 function apiBase(environment: string) {
@@ -164,15 +165,22 @@ Deno.serve(async (req) => {
     // an active webhook pipeline. A zero count does not prove no delivery.
     let webhookLedgerCount: number | null = null;
     let webhookLedgerRecentStates: Record<string, number> | null = null;
+    let paymentFailureCategories: Record<string, number> | null = null;
     try {
       const ledgerRows = await base44.asServiceRole.entities.PayPalWebhookEvent.filter(
         {}, '-created_date', 100,
       );
       webhookLedgerCount = ledgerRows.length;
       webhookLedgerRecentStates = {};
+      paymentFailureCategories = {};
       for (const row of ledgerRows) {
         const state = String(row.processing_state || 'unknown');
         webhookLedgerRecentStates[state] = (webhookLedgerRecentStates[state] || 0) + 1;
+        if (row.event_type === 'BILLING.SUBSCRIPTION.PAYMENT.FAILED') {
+          const category = PAYMENT_FAILURE_CATEGORIES.has(row.payment_failure_category)
+            ? row.payment_failure_category : 'unspecified';
+          paymentFailureCategories[category] = (paymentFailureCategories[category] || 0) + 1;
+        }
       }
     } catch {
       // An unavailable ledger must not prevent the other read-only checks.
@@ -274,7 +282,7 @@ Deno.serve(async (req) => {
       }
     }
     return Response.json({ success: true, action: 'pending_paypal_audit', adminUserId: user.id,
-      environment, webhookCheck, webhookLedgerCount, webhookLedgerRecentStates, referenceCheck, activeChecks, planChecks, checked: results.length, uniqueAccounts, accountsWithMultiplePending, largestPendingCountForAccount, missingRequestKeys, accountsWithCheckoutClaims, accountsWithMatchedCheckoutClaims, accountsWithUnmatchedCheckoutClaims, accountsWithUnknownClaimState, pendingAccountsWithActiveRecord, oldestAttempt, results });
+      environment, webhookCheck, webhookLedgerCount, webhookLedgerRecentStates, paymentFailureCategories, referenceCheck, activeChecks, planChecks, checked: results.length, uniqueAccounts, accountsWithMultiplePending, largestPendingCountForAccount, missingRequestKeys, accountsWithCheckoutClaims, accountsWithMatchedCheckoutClaims, accountsWithUnmatchedCheckoutClaims, accountsWithUnknownClaimState, pendingAccountsWithActiveRecord, oldestAttempt, results });
   } catch (error) {
     console.error('Pending PayPal audit failed', error);
     return Response.json({ error: 'Unable to audit pending PayPal subscriptions' }, { status: 500 });

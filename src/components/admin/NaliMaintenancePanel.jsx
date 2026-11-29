@@ -75,6 +75,7 @@ export default function NaliMaintenancePanel() {
         webhook: data.webhookCheck,
         webhookLedgerCount: data.webhookLedgerCount,
         webhookLedgerStates: data.webhookLedgerRecentStates,
+        paymentFailureCategories: data.paymentFailureCategories,
         planProblems,
         activeChecks: Array.isArray(data.activeChecks) ? data.activeChecks : [],
         confirmedPayments: Array.isArray(data.results)
@@ -212,6 +213,7 @@ export default function NaliMaintenancePanel() {
                 <p role="alert" className="text-amber-600">Webhook configuration needs review: check HTTPS callback, URL matching and required event subscriptions in PayPal. Webhook delivery still needs a successful event test.</p>
               )}
               <p>Webhook ledger entries: {paypalAudit.webhookLedgerCount ?? "unavailable"}. Paid plan configuration issues: {paypalAudit.planProblems ?? "unavailable"}.</p>
+              <p>Payment failure categories (latest 100 ledger entries): {paypalAudit.paymentFailureCategories == null ? "unavailable" : Object.entries(paypalAudit.paymentFailureCategories).map(([key, count]) => key.replaceAll("_", " ") + ": " + count).join(", ") || "none recorded"}. Unspecified means the provider reason was absent, unrecognized or not previously captured.</p>
               {paypalAudit.webhookLedgerCount === 0 && (
                 <p role="alert" className="text-amber-600">No PayPal webhook events have been recorded. This does not prove delivery failed. Verify the webhook URL and subscribed events, then check PayPal delivery history before assuming payment activation is working. PayPal does not expose a top-level enabled flag in this API response.</p>
               )}

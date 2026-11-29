@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.48';
 import { secrets } from 'base44:runtime';
+import { paypalPaymentFailureCategory } from '../../shared/paypalFailureCategory.ts';
 import { paypalPeriodEndForStatus } from '../../shared/paypalSubscription.ts';
 import { paypalWebhookLedgerAction, shouldApplyPayPalEvent } from '../../shared/paypalWebhookLedger.ts';
 
@@ -252,6 +253,8 @@ Deno.serve(async (req) => {
 
     const base44 = createClientFromRequest(req);
     const entities = base44.asServiceRole.entities;
+    const paymentFailureCategory = paypalPaymentFailureCategory(event);
+    const failureDiagnostic = paymentFailureCategory ? { payment_failure_category: paymentFailureCategory } : {};
 
     // ── Idempotency ledger: dedup redelivered events ──
     const existing = await entities.PayPalWebhookEvent.filter(
@@ -276,6 +279,7 @@ Deno.serve(async (req) => {
       await entities.PayPalWebhookEvent.update(ledger.id, {
         processing_state: 'processing',
         attempt_count: (ledger.attempt_count || 1) + 1,
+        ...failureDiagnostic,
         last_error: '',
       });
     } else {
@@ -286,6 +290,7 @@ Deno.serve(async (req) => {
           event_time: event.create_time || new Date().toISOString(),
           processing_state: 'processing',
           attempt_count: 1,
+          ...failureDiagnostic,
         });
       } catch (createError: any) {
         const raced = await entities.PayPalWebhookEvent.filter(

@@ -32,6 +32,7 @@ export default function ProjectsSummary() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [detailStatus, setDetailStatus] = useState({ milestones: "loading", sharedFiles: "loading" });
   const [data, setData] = useState({ projects: [], milestones: [], sharedFiles: [] });
   const [dataOwnerId, setDataOwnerId] = useState(null);
   const [showNewProject, setShowNewProject] = useState(searchParams.get('new') === 'true');
@@ -137,6 +138,7 @@ export default function ProjectsSummary() {
     const requestedUserId = user.id;
     setLoading(true);
     setLoadError(false);
+    setDetailStatus({ milestones: "loading", sharedFiles: "loading" });
     setInviteLinks({});
     setCreatingInviteId(null);
     setShowNewProject(false);
@@ -145,23 +147,28 @@ export default function ProjectsSummary() {
 
     async function fetchData() {
       try {
-        const [projectsRes, milestonesRes, filesRes] = await Promise.all([
-          listAllRows(base44.entities.Project),
-          listAllRows(base44.entities.Milestone),
-          listAllRows(base44.entities.SharedFile),
-        ]);
+        const projectsRes = await listAllRows(base44.entities.Project);
         if (cancelled) return;
-        
         const myProjects = projectsRes.filter(p => p.owner_id === requestedUserId || (p.collaborator_ids && p.collaborator_ids.includes(requestedUserId)));
-        const projectIds = myProjects.map(p => p.id);
-        
-        const myMilestones = milestonesRes.filter(m => projectIds.includes(m.project_id));
-        const myFiles = filesRes.filter(f => projectIds.includes(f.project_id));
-
-        if (!cancelled) {
-          setData({ projects: myProjects, milestones: myMilestones, sharedFiles: myFiles });
-          setDataOwnerId(requestedUserId);
-        }
+        const projectIds = new Set(myProjects.map(p => p.id));
+        setData({ projects: myProjects, milestones: [], sharedFiles: [] });
+        setDataOwnerId(requestedUserId);
+        setLoading(false);
+        // Project navigation must not wait for unrelated detail requests.
+        const loadDetails = async (key, fetchRows) => {
+          try {
+            const rows = projectIds.size ? await fetchRows() : [];
+            if (cancelled) return;
+            setData(prev => ({ ...prev, [key]: rows.filter(row => projectIds.has(row.project_id)) }));
+            setDetailStatus(prev => ({ ...prev, [key]: "ready" }));
+          } catch (error) {
+            if (cancelled) return;
+            console.error("Project detail load failed", key, error);
+            setDetailStatus(prev => ({ ...prev, [key]: "error" }));
+          }
+        };
+        void loadDetails("milestones", () => listAllRows(base44.entities.Milestone));
+        void loadDetails("sharedFiles", () => listAllRows(base44.entities.SharedFile));
       } catch (err) {
         if (!cancelled) {
           console.error("Projects summary load failed:", err);
@@ -360,7 +367,11 @@ export default function ProjectsSummary() {
                           <CheckCircle2 className="w-4 h-4" />
                           Current Milestones
                         </h3>
-                        {projectMilestones.length === 0 ? (
+                        {detailStatus.milestones === "loading" ? (
+                          <p role="status" className="text-sm text-muted-foreground">Loading milestones…</p>
+                        ) : detailStatus.milestones === "error" ? (
+                          <p className="text-sm text-muted-foreground">Milestones unavailable. Refresh to retry.</p>
+                        ) : projectMilestones.length === 0 ? (
                           <p className="text-sm text-muted-foreground italic">No milestones set.</p>
                         ) : (
                           <div className="space-y-3">
@@ -394,7 +405,11 @@ export default function ProjectsSummary() {
                           <FileText className="w-4 h-4" />
                           Latest Shared Files
                         </h3>
-                        {projectFiles.length === 0 ? (
+                        {detailStatus.sharedFiles === "loading" ? (
+                          <p role="status" className="text-sm text-muted-foreground">Loading shared files…</p>
+                        ) : detailStatus.sharedFiles === "error" ? (
+                          <p className="text-sm text-muted-foreground">Shared files unavailable. Refresh to retry.</p>
+                        ) : projectFiles.length === 0 ? (
                           <p className="text-sm text-muted-foreground italic">No files shared yet.</p>
                         ) : (
                           <div className="space-y-3">

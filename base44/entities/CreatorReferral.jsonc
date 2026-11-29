@@ -1,0 +1,16 @@
+{
+  "name": "CreatorReferral",
+  "type": "object",
+  "properties": {
+    "referrer_id": {"type": "string"},
+    "referred_id": {"type": "string"},
+    "status": {"type": "string", "enum": ["attributed"], "default": "attributed"}
+  },
+  "required": ["referrer_id", "referred_id", "status"],
+  "rls": {
+    "create": {"user_condition": {"role": "admin"}},
+    "read": {"user_condition": {"role": "admin"}},
+    "update": {"user_condition": {"role": "admin"}},
+    "delete": {"user_condition": {"role": "admin"}}
+  }
+}

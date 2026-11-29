@@ -100,8 +100,11 @@ export default function Analytics() {
     ).size;
     const opened = countUnique("studio_open");
     const uploaded = countUnique("first_upload");
+    const openerIds = new Set(filteredFunnelEvents.filter(e => e.event_name === "studio_open").map(e => e.user_id || e.session_id || e.id));
+    const recorded = new Set(filteredFunnelEvents.filter(e => e.event_name === "first_studio_recording" && openerIds.has(e.user_id || e.session_id || e.id)).map(e => e.user_id || e.session_id || e.id)).size;
     return [
       { label: "Studio Opened", count: opened, rate: 100 },
+      { label: "First Recording", count: recorded, rate: opened > 0 ? Math.round((recorded / opened) * 100) : 0 },
       { label: "First Audio Import", count: uploaded, rate: opened > 0 ? Math.round((uploaded / opened) * 100) : 0 },
     ];
   }, [filteredFunnelEvents]);
@@ -765,7 +768,7 @@ export default function Analytics() {
               <div>
                 <div className="mb-3">
                   <h3 className="font-heading text-sm font-semibold">Studio Activation</h3>
-                  <p className="mt-1 text-xs text-muted-foreground">Measure whether opening Studio turns into importing audio.</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Track first recordings and audio imports. Recording conversion counts matching Studio opener identities in the selected date range.</p>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {studioActivation.map((step, index) => (

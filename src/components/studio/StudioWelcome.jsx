@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { Button } from '@/components/ui/button';
-import { Mic, Plus, Undo, Layers, ChevronLeft, FolderOpen } from 'lucide-react';
+import { Mic, Undo, Layers, ChevronLeft, FolderOpen } from 'lucide-react';
 
 export default function StudioWelcome({
   hasAutosave,
@@ -20,17 +20,17 @@ export default function StudioWelcome({
           <Mic className="w-8 h-8 text-primary" />
         </div>
         <h1 className="mb-2 text-center text-2xl font-heading font-bold tracking-tight sm:text-3xl">Welcome to Studio</h1>
-        <p className="studio-mobile-welcome-description mb-7 max-w-sm text-center text-sm leading-relaxed text-muted-foreground sm:mb-8">Record anywhere on your phone or tablet. Open the same saved session on a PC for the full professional mixing and editing workspace.</p>
+        <p className="studio-mobile-welcome-description mb-7 max-w-sm text-center text-sm leading-relaxed text-muted-foreground sm:mb-8">Start a new session, then tap Record to capture your voice. Open saved sessions on a PC for the full mixing and editing workspace.</p>
         
         {recoveryPanel && <div className="w-full mb-3">{recoveryPanel}</div>}
         <div className="studio-mobile-welcome-actions flex flex-col gap-3 w-full">
           <Button onClick={handleStartBlank} className="ui-hover min-h-14 w-full justify-start rounded-xl text-base font-semibold shadow-lg shadow-primary/15" variant="default">
-            <Plus className="w-5 h-5 mr-3" /> Create New Project
+            <Mic className="w-5 h-5 mr-3" /> Start Recording
           </Button>
           
-          <Button onClick={handleLoadAutosave} disabled={!hasAutosave} className="ui-hover min-h-14 w-full justify-start rounded-xl text-base font-medium disabled:opacity-50" variant="outline">
+          {hasAutosave && <Button onClick={handleLoadAutosave} className="ui-hover min-h-14 w-full justify-start rounded-xl text-base font-medium disabled:opacity-50" variant="outline">
             <Undo className="w-5 h-5 mr-3" /> Pick Up Where I Left Off
-          </Button>
+          </Button>}
           
           <Button onClick={() => navigate('/projects-summary')} className="ui-hover min-h-14 w-full justify-start rounded-xl text-base font-semibold border-primary/40 text-primary" variant="outline">
             <FolderOpen className="w-5 h-5 mr-3" /> Browse My Studio Sessions

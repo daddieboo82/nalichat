@@ -64,7 +64,7 @@ describe('studio entry smoke test', () => {
     );
 
     expect(await screen.findByText('Welcome to Studio')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Create New Project/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Start Recording/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Load Demo Project/i })).toBeTruthy();
   });
 });

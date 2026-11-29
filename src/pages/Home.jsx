@@ -441,12 +441,12 @@ export default function Home() {
                     <div className="mt-3 space-y-2 text-xs" aria-live="polite">
                       {referralStats.isFetching ? <p>Loading referral statistics…</p> : referralStats.isError ? <p>Referral statistics unavailable. Try again.</p> : referralStats.data && (
                         <dl className="grid grid-cols-3 gap-2">
-                          {[[ "Referred", "attributed" ], [ "Onboarded", "onboarded" ], [ "Published audio", "activated" ]].map(([label,key]) => (
+                          {[[ "Referred", "attributed" ], [ "Onboarded", "onboarded" ], [ "Active creators", "activated" ]].map(([label,key]) => (
                             <div key={key} className="rounded-lg border border-border p-2"><dt className="text-muted-foreground">{label}</dt><dd className="text-lg font-bold">{referralStats.data[key]}</dd></div>
                           ))}
                         </dl>
                       )}
-                      <p className="text-muted-foreground">Referral rewards are not yet available.</p>
+                      <p className="text-muted-foreground">Active creators have saved an audio session or published audio. Referral rewards are not yet available.</p>
                     </div>
                   )}
                 </section>

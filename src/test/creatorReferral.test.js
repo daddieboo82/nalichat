@@ -31,3 +31,21 @@ it('returns private aggregate counts and deduplicates attributed accounts',async
  expect(await summarizeCreatorReferrals(entities,inviter.id)).toEqual({attributed:2,onboarded:1,activated:1});
  expect(entities.ArtPost.filter).toHaveBeenCalledTimes(1);
 });
+
+import { hasReferralSession } from '../../base44/shared/creatorReferral.ts';
+it('recognizes saved audio, excludes empty, foreign, local and pre-referral sessions',()=>{
+ const since=Date.parse('2026-11-28T00:00:00Z');
+ const project={owner_id:user.id,studio_state:{saved_at:'2026-11-29T00:00:00Z',tracks:[{audioUrl:'https://fixture.invalid/audio.wav',duration:5}]}};
+ expect(hasReferralSession(project,user.id,since)).toBe(true);
+ expect(hasReferralSession({...project,owner_id:inviter.id},user.id,since)).toBe(false);
+ for(const tracks of [[],[{audioUrl:'blob:local',duration:5}],[{audioUrl:'https://fixture.invalid/audio.wav',duration:0}]]) {
+   expect(hasReferralSession({...project,studio_state:{...project.studio_state,tracks}},user.id,since)).toBe(false);
+ }
+ expect(hasReferralSession({...project,studio_state:{...project.studio_state,saved_at:'2026-11-27T00:00:00Z'}},user.id,since)).toBe(false);
+});
+it('counts private saved sessions without returning project data',async()=>{
+ const row={referrer_id:inviter.id,referred_id:user.id,created_date:'2026-11-28T00:00:00Z'};
+ const entities={CreatorReferral:{filter:vi.fn(async()=>[row,row])},User:{get:vi.fn(async()=>({...user,onboarding_completed:true}))},ArtPost:{filter:vi.fn(async()=>[])},Project:{filter:vi.fn(async()=>[{owner_id:user.id,studio_state:{saved_at:'2026-11-29T00:00:00Z',tracks:[{audioUrl:'https://fixture.invalid/audio.wav',duration:3}]}}])}};
+ expect(await summarizeCreatorReferrals(entities,inviter.id)).toEqual({attributed:1,onboarded:1,activated:1});
+ expect(entities.Project.filter).toHaveBeenCalledTimes(1);
+});

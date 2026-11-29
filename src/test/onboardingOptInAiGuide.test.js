@@ -13,6 +13,8 @@ describe('onboarding opt-in Nali help', () => {
   it('keeps the guide inside the setup card and preserves one-step setup', async () => {
     const onboarding = await readFile('src/pages/Onboarding.jsx', 'utf8');
     expect(onboarding).toContain('<OnboardingNaliGuide />');
+    expect(onboarding.indexOf('<OnboardingNaliGuide />')).toBeGreaterThan(onboarding.indexOf('</form>'));
+    expect(onboarding.match(/<OnboardingNaliGuide \/>/g)).toHaveLength(1);
     expect(onboarding).toContain('Enter NaliBase');
     expect(onboarding).toContain('completeOnboarding');
   });

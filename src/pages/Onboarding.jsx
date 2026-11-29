@@ -281,8 +281,6 @@ function OnboardingForm({ destination }) {
           </div>
         </div>
 
-        {!studioDestination && <OnboardingNaliGuide />}
-
         {returningToSetup && (
           <p className="mb-4 rounded-xl border border-primary/25 bg-primary/10 px-3 py-2 text-sm">
             Welcome back. Finish your profile below whenever you’re ready.
@@ -378,7 +376,6 @@ function OnboardingForm({ destination }) {
             </div>
           </div>
           {detailsVisible && submitSection}
-          {studioDestination && <OnboardingNaliGuide />}
           {validationRecovery && (
             <div role="alert" className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
               <p>Profile details were not accepted. You can try again with only your required display name. Optional information will not be saved in that attempt.</p>
@@ -391,6 +388,7 @@ function OnboardingForm({ destination }) {
             </Button>
           )}
         </form>
+        <OnboardingNaliGuide />
       </div>
     </div>
     </>

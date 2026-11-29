@@ -5,8 +5,8 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return Response.json({ error: 'Method not allowed' }, { status: 405 });
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-    if (!user?.id) return Response.json({ error: 'Authentication required' }, { status: 401 });
+    const user = await base44.auth.me().catch(() => null);
+    if (!user?.id || user.is_banned || (user.timeout_until && Date.parse(user.timeout_until) > Date.now())) return Response.json({ error: 'Authentication required' }, { status: 401 });
     const rows = await base44.asServiceRole.entities.Subscription.filter({ user_id: user.id, provider: 'paypal', status: 'active' }, '-created_date', 3);
     if (rows.length !== 1) return Response.json({ error: 'An active PayPal subscription must be reviewed before verification' }, { status: 409 });
     const row = rows[0];
@@ -32,6 +32,9 @@ Deno.serve(async (req) => {
     const monthly = secrets.get('PAYPAL_PREMIUM_PLUS_MONTHLY_PLAN_ID');
     const yearly = secrets.get('PAYPAL_PREMIUM_PLUS_YEARLY_PLAN_ID');
     if (!monthly || !yearly) return Response.json({ error: 'Upgrade plan configuration unavailable' }, { status: 503 });
+    const expectedTarget = row.billing_period === 'annual' ? yearly : row.billing_period === 'monthly' ? monthly : null;
+    if (!expectedTarget || remote.plan_id !== expectedTarget)
+      return Response.json({ error: 'PayPal has not confirmed the expected Premium Plus billing period' }, { status: 409 });
     if (remote.plan_id === row.paypal_plan_id && row.plan === 'premium_plus')
       return Response.json({ success: true, action: 'verify_paypal_upgrade', userId: user.id, upgraded: true });
     if (row.plan !== 'premium' || (remote.plan_id !== monthly && remote.plan_id !== yearly))

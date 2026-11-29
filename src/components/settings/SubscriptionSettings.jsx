@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { CreditCard, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -115,26 +115,33 @@ export default function SubscriptionSettings() {
   };
 
   const [upgrading, setUpgrading] = useState(false);
+  const upgradeInFlight = useRef(false);
+  const [upgradeIssue, setUpgradeIssue] = useState(null);
+  const upgradeNeedsReview = upgradeIssue === user?.id && Boolean(user?.id);
   const [verifyingUpgrade, setVerifyingUpgrade] = useState(false);
   const returnedFromUpgrade = new URLSearchParams(window.location.search).get("paypal_upgrade") === "returned";
 
   const verifyUpgrade = async () => {
-    if (verifyingUpgrade || !user?.id) return;
+    if (verifyingUpgrade || upgrading || upgradeInFlight.current || !user?.id) return;
     setVerifyingUpgrade(true);
     try {
       const response = await base44.functions.invoke("verifyPayPalUpgrade", {});
       const payload = response?.data ?? response;
       if (payload?.success !== true || payload?.action !== "verify_paypal_upgrade" || payload.userId !== user.id || !payload.upgraded)
         throw new Error(payload?.error || "PayPal has not confirmed the upgrade yet");
-      await refetch();
+      const refreshed = await refetch();
+      if (refreshed?.error || refreshed?.data?.plan !== "premium_plus") throw new Error("PayPal confirmed the change, but app access has not refreshed.");
+      setUpgradeIssue(null);
       toast.success("Premium Plus upgrade verified with PayPal.");
     } catch (err) {
+      setUpgradeIssue(user.id);
       toast.error(err?.response?.data?.error || err?.message || "Upgrade is still awaiting PayPal confirmation.");
     } finally { setVerifyingUpgrade(false); }
   };
 
   const upgradePayPal = async () => {
-    if (upgrading || !user?.id) return;
+    if (upgrading || verifyingUpgrade || upgradeInFlight.current || upgradeNeedsReview || returnedFromUpgrade || !user?.id) return;
+    upgradeInFlight.current = true;
     setUpgrading(true);
     try {
       const sku = subscription.billingPeriod === "annual" ? "premium_plus_yearly" : "premium_plus_monthly";
@@ -148,6 +155,8 @@ export default function SubscriptionSettings() {
       window.location.assign(url.toString());
     } catch (err) {
       toast.error(err?.response?.data?.error || err?.message || "Unable to upgrade. Your current plan remains unchanged.");
+      setUpgradeIssue(user.id);
+      upgradeInFlight.current = false;
       setUpgrading(false);
     }
   };
@@ -248,9 +257,9 @@ export default function SubscriptionSettings() {
           <p className="text-sm text-muted-foreground">If PayPal cannot verify your earlier agreement, <a href="mailto:nalichat@nalichat.org?subject=NaliChat%20PayPal%20billing%20review" className="underline underline-offset-2">contact billing support</a> before trying another checkout.</p>
         </div>
       )}
-      {returnedFromUpgrade && subscription.provider === "paypal" && (
+      {(returnedFromUpgrade || upgradeNeedsReview) && subscription.provider === "paypal" && (
         <div className="mb-5 rounded-xl border border-border p-4">
-          <p className="mb-3 text-sm">Returned from PayPal? Verify your approved plan change to activate Premium Plus.</p>
+          <p className="mb-3 text-sm">Check your existing plan change with PayPal before trying another upgrade. This check does not start a new subscription.</p>
           <Button onClick={verifyUpgrade} disabled={verifyingUpgrade} className="min-h-11">
             {verifyingUpgrade ? "Checking PayPal..." : "Verify PayPal upgrade"}
           </Button>
@@ -324,7 +333,7 @@ export default function SubscriptionSettings() {
         </div>
 
         {subscription.provider === "paypal" && subscription.plan === "premium" && subscription.hasLiveSubscription && (
-          <Button onClick={upgradePayPal} disabled={upgrading} className="ui-hover min-h-12 w-full shrink-0 rounded-xl font-semibold sm:w-auto">
+          <Button onClick={upgradePayPal} disabled={upgrading || verifyingUpgrade || upgradeNeedsReview || returnedFromUpgrade} className="ui-hover min-h-12 w-full shrink-0 rounded-xl font-semibold sm:w-auto">
             {upgrading ? "Opening PayPal..." : "Upgrade to Premium Plus"}
           </Button>
         )}

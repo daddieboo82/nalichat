@@ -12,8 +12,8 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return Response.json({ error: 'Method not allowed' }, { status: 405 });
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-    if (!user?.id) return Response.json({ error: 'Sign in required' }, { status: 401 });
+    const user = await base44.auth.me().catch(() => null);
+    if (!user?.id || user.is_banned || (user.timeout_until && Date.parse(user.timeout_until) > Date.now())) return Response.json({ error: 'Sign in required' }, { status: 401 });
     const { sku } = await req.json();
     if (!Object.hasOwn(TARGETS, sku)) return Response.json({ error: 'Unsupported upgrade target' }, { status: 400 });
     const targetPlanId = secrets.get(TARGETS[sku]);
@@ -31,6 +31,14 @@ Deno.serve(async (req) => {
         current.paypal_environment !== environment()) {
       return Response.json({ error: 'This plan cannot be upgraded automatically. Review billing in Settings.' }, { status: 409 });
     }
+    // Preserve the billing cadence and original agreement binding. A client
+    // cannot choose a different renewal interval via the revision endpoint.
+    const expectedSku = current.billing_period === 'annual' ? 'premium_plus_yearly'
+      : current.billing_period === 'monthly' ? 'premium_plus_monthly' : null;
+    if (!expectedSku || sku !== expectedSku) {
+      return Response.json({ error: 'Upgrade must preserve your current billing period' }, { status: 409 });
+    }
+    if (environment() !== 'live') return Response.json({ error: 'Live PayPal upgrade unavailable' }, { status: 503 });
     const auth = await fetch(apiBase() + '/v1/oauth2/token', {
       method: 'POST',
       headers: { Authorization: 'Basic ' + btoa(clientId + ':' + clientSecret), 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -64,6 +72,15 @@ Deno.serve(async (req) => {
         targetActive: targetPlan.status === 'ACTIVE',
       });
       return Response.json({ error: 'The Premium Plus upgrade plan is not available for this PayPal agreement. Your existing subscription remains unchanged.' }, { status: 409 });
+    }
+    const cycle = Array.isArray(targetPlan.billing_cycles)
+      ? targetPlan.billing_cycles.find((entry: any) => entry.tenure_type === 'REGULAR') : null;
+    const price = cycle?.pricing_scheme?.fixed_price;
+    const annual = sku === 'premium_plus_yearly';
+    if (price?.currency_code !== 'USD' || Number(price?.value) !== (annual ? 99.99 : 14.99)
+        || cycle?.frequency?.interval_unit !== (annual ? 'YEAR' : 'MONTH')
+        || cycle?.frequency?.interval_count !== 1) {
+      return Response.json({ error: 'Upgrade pricing configuration requires billing review' }, { status: 409 });
     }
     const revision = await fetch(apiBase() + '/v1/billing/subscriptions/' + encodeURIComponent(current.subscription_id) + '/revise', {
       method: 'POST',

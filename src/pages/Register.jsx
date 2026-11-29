@@ -170,6 +170,10 @@ export default function Register() {
       const normalizedOtp = otpCode.trim();
       const result = await base44.auth.verifyOtp({ email: normalizedEmail, otpCode: normalizedOtp });
       trackProductEvent("registration_otp_verified", { source: "email_otp" });
+      try {
+        sessionStorage.setItem("registration_pending_method", "email_otp");
+        sessionStorage.setItem("registration_pending_at", String(Date.now()));
+      } catch {}
       // Two-factor accounts finish the second step before any redirect.
       if (result?.mfa_required) {
         setMfaChallenge(result);
@@ -185,18 +189,6 @@ export default function Register() {
       }
       base44.auth.setToken(token);
       markAuthActivity();
-      const attribution = getMarketingAttribution();
-      trackPaywallEvent("registration_completed", {
-      ...signupPlanContext,
-        source: "email_otp",
-        campaign_source: attribution?.utm_source || undefined,
-        campaign_medium: attribution?.utm_medium || undefined,
-        campaign_name: attribution?.utm_campaign || undefined,
-        campaign_term: attribution?.utm_term || undefined,
-        campaign_content: attribution?.utm_content || undefined,
-        campaign_landing_path: attribution?.landing_path || undefined,
-        google_ads_click: Boolean(attribution?.gclid || attribution?.gbraid || attribution?.wbraid),
-      });
       try { sessionStorage.setItem("is_new_user", "true"); } catch {}
       window.location.href = safeReturnTo();
     } catch (err) {
@@ -286,12 +278,14 @@ export default function Register() {
       try {
         sessionStorage.setItem("is_new_user", "true");
         sessionStorage.setItem("registration_pending_method", "google");
+        sessionStorage.setItem("registration_pending_at", String(Date.now()));
       } catch {}
       clearPersistedAuthTokens();
       markAuthActivity();
       await Promise.resolve(signInWithProvider("google", safeReturnTo()));
     } catch (err) {
       const attribution = getMarketingAttribution();
+      try { sessionStorage.removeItem("registration_pending_method"); sessionStorage.removeItem("registration_pending_at"); } catch {}
       const msg = googleLoginErrorMessage(err);
       trackPaywallEvent("registration_failed", {
       ...signupPlanContext,

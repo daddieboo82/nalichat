@@ -21,6 +21,7 @@ import { NaliPresenceProvider } from '@/lib/NaliPresenceContext';
 import { LockedChatsProvider } from '@/lib/LockedChatsContext';
 import { initProductAnalytics, trackProductEvent } from '@/lib/productAnalytics';
 import { getMarketingAttribution } from '@/lib/adAttribution';
+import { consumeRegistrationIntent } from "@/lib/registrationAnalytics";
 import { trackPaywallEvent } from '@/lib/paywallAnalytics';
 import { base44 } from '@/api/base44Client';
 
@@ -255,6 +256,26 @@ const AuthenticatedApp = () => {
     };
   }, [isAuthenticated, user?.id]);
 
+  // First-party signup completion is independent of ad scripts and uses the
+  // confirmed account rather than the anonymous registration-page session.
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id) return;
+    let intent;
+    try { intent = consumeRegistrationIntent(user, sessionStorage); } catch { return; }
+    if (!intent) return;
+    const attribution = getMarketingAttribution();
+    trackPaywallEvent('registration_completed', {
+      source: intent.source,
+      campaign_source: attribution?.utm_source || undefined,
+      campaign_medium: attribution?.utm_medium || undefined,
+      campaign_name: attribution?.utm_campaign || undefined,
+      campaign_term: attribution?.utm_term || undefined,
+      campaign_content: attribution?.utm_content || undefined,
+      campaign_landing_path: attribution?.landing_path || undefined,
+      google_ads_click: Boolean(attribution?.gclid || attribution?.gbraid || attribution?.wbraid),
+    }, intent.userId);
+  }, [isAuthenticated, user]);
+
   // Fire Google Ads SIGNUP conversion once per freshly-created user.
   useEffect(() => {
     if (typeof window === 'undefined' || !user || !user.id) return;
@@ -289,23 +310,6 @@ const AuthenticatedApp = () => {
             campaign_landing_path: attribution?.landing_path || undefined,
             google_ads_click: Boolean(attribution?.gclid || attribution?.gbraid || attribution?.wbraid),
         });
-        let pendingMethod = null;
-        try {
-            pendingMethod = sessionStorage.getItem('registration_pending_method');
-            sessionStorage.removeItem('registration_pending_method');
-        } catch {}
-        if (pendingMethod === 'google') {
-            trackPaywallEvent('registration_completed', {
-                source: 'google_oauth',
-                campaign_source: attribution?.utm_source || undefined,
-                campaign_medium: attribution?.utm_medium || undefined,
-                campaign_name: attribution?.utm_campaign || undefined,
-                campaign_term: attribution?.utm_term || undefined,
-                campaign_content: attribution?.utm_content || undefined,
-                campaign_landing_path: attribution?.landing_path || undefined,
-                google_ads_click: Boolean(attribution?.gclid || attribution?.gbraid || attribution?.wbraid),
-            });
-        }
     };
     fire();
   }, [user]);

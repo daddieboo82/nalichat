@@ -85,6 +85,7 @@ export default function Login() {
       // Login must not inherit a pending registration marker from an abandoned Google signup.
       try {
         sessionStorage.removeItem("registration_pending_method");
+        sessionStorage.removeItem("registration_pending_at");
         sessionStorage.setItem("login_pending_method", "google_oauth");
         sessionStorage.setItem("login_pending_started_at", String(startedAt));
       } catch {}

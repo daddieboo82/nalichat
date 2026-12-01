@@ -161,6 +161,7 @@ const AuthenticatedApp = () => {
   // current NaliBase brand and restore the page-specific title on navigation.
   useEffect(() => {
     const authPageTitles = {
+      '/': 'NaliChat by NaliBase | Music Studio, Messaging & Creator Community',
       '/login': 'Log In | NaliBase',
       '/register': 'Register | NaliBase',
       '/forgot-password': 'Reset Password | NaliBase',

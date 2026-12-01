@@ -44,6 +44,8 @@ export default function LiveTV() {
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [buffering, setBuffering] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [favorites, setFavorites] = useState(() => { try { return JSON.parse(localStorage.getItem("nalichat:live-tv:favorites") || "[]"); } catch { return []; } });
   const [recent, setRecent] = useState(() => { try { return JSON.parse(localStorage.getItem("nalichat:live-tv:recent") || "[]"); } catch { return []; } });
@@ -112,6 +114,7 @@ export default function LiveTV() {
   }, []);
 
   const chooseChannel = (channel) => {
+    if (channel.url !== selected?.url) { setPlaying(false); setBuffering(false); }
     setError("");
     setSelected(channel);
     setRecent((items) => [channel, ...items.filter((item) => item.url !== channel.url)].slice(0, 12));
@@ -120,10 +123,13 @@ export default function LiveTV() {
   const playSelectedChannel = async () => {
     const video = videoRef.current;
     if (!video) return;
+    setBuffering(true);
     try {
       await video.play();
-      setError("");
+      if (videoRef.current === video) setError("");
     } catch {
+      if (videoRef.current !== video) return;
+      setBuffering(false);
       setError("Press Play to start this channel. Your browser may require a direct playback gesture.");
     }
   };
@@ -183,7 +189,7 @@ export default function LiveTV() {
       const live = response?.data?.channels;
       if (sourceRef.current !== "free" || !Array.isArray(live) || !live.length) return;
       setChannels(live.map((channel) => ({ ...channel, verified: true })));
-      setSelected((current) => (current && !live.some((channel) => channel.url === current.url) ? null : current));
+      // Keep an explicitly selected channel mounted during background verification.
     } catch {}
   };
 
@@ -248,7 +254,11 @@ export default function LiveTV() {
         <section className="overflow-hidden rounded-2xl border bg-black">
           {selected ? (
             <div ref={playerRef} className="flex flex-col justify-center bg-black [&:fullscreen]:h-full">
-              <video ref={videoRef} key={selected.url} src={/\.m3u8(?:$|[?#])/i.test(selected.url) ? undefined : selected.url} controls playsInline className="aspect-video w-full bg-black" onError={() => setError("This channel is offline right now. Pick another channel from the list.")} />
+              <div className="relative aspect-video bg-black">
+                <video ref={videoRef} key={selected.url} src={/\.m3u8(?:$|[?#])/i.test(selected.url) ? undefined : selected.url} controls playsInline className="h-full w-full bg-black" onPlaying={() => { setPlaying(true); setBuffering(false); setError(""); }} onWaiting={() => setBuffering(true)} onPause={() => { setPlaying(false); setBuffering(false); }} onError={() => { setPlaying(false); setBuffering(false); setError("This channel is offline right now. Pick another channel from the list."); }} />
+                {!playing && !buffering && !error && <div className="pointer-events-none absolute inset-0 flex items-center justify-center pb-10"><Button type="button" className="pointer-events-auto" onClick={playSelectedChannel} aria-label="Start channel playback"><Play className="mr-2 h-4 w-4" />Start watching</Button></div>}
+                {buffering && !error && <div role="status" className="pointer-events-none absolute inset-0 flex items-center justify-center text-white"><span className="rounded-lg bg-black/75 px-4 py-2">Connecting to channel…</span></div>}
+              </div>
               <div className="bg-card p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h2 className="break-words font-semibold">{selected.name}</h2><p className="text-xs text-muted-foreground">{selected.group}</p></div><div className="flex max-w-full flex-wrap items-center gap-1 [&>button]:min-h-11 [&>button]:min-w-11"><Button type="button" variant="secondary" onClick={playSelectedChannel}><Play className="mr-2 h-4 w-4" />Play</Button><Button type="button" size="icon" variant="ghost" aria-label="Picture in picture" onClick={openPictureInPicture}><PictureInPicture2 className="h-5 w-5" /></Button><Button type="button" size="icon" variant="ghost" aria-label={isFullscreen ? "Exit full screen" : "Full screen"} onClick={toggleFullscreen}>{isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}</Button><Button type="button" size="icon" variant="ghost" aria-label="Toggle favorite" aria-pressed={favorites.some((item) => item.url === selected.url)} onClick={() => toggleFavorite(selected)}><Heart className={`h-5 w-5 ${favorites.some((item) => item.url === selected.url) ? "fill-current text-primary" : ""}`} /></Button></div></div>
               </div>

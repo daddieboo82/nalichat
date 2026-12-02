@@ -23,6 +23,7 @@ export default function CallOverlay({
   onEnd,
   onToggleMute,
   onToggleVideo,
+  summaryPanel,
 }) {
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
@@ -152,6 +153,9 @@ export default function CallOverlay({
         />
       )}
 
+      {isConnected && summaryPanel && (
+        <div className="relative z-20 w-full max-w-md min-h-0 overflow-y-auto max-h-[35dvh] mb-3">{summaryPanel}</div>
+      )}
       {/* Controls */}
       <div className={cn("relative z-20 flex flex-wrap items-center justify-center gap-4 sm:gap-6", showRemoteVideo && "absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 right-3", (isIncoming || (!isConnected && !isIncoming)) && "mt-6 sm:mt-10")}>
         {isIncoming ? (

@@ -301,10 +301,12 @@ export function useCallSummary({
   useEffect(() => {
     if (callState) return;
     const previous = lastCallRef.current;
-    if (!previous || !dataRef.current?.session?.id) return;
+    if (!previous) return;
+    lastCallRef.current = null;
+    if (!enabled || !dataRef.current?.session?.id || dataRef.current.session.call_id !== previous.callId || dataRef.current.session.conversation_id !== conversation?.id) return;
     finishCall(callEndReason === "call_failed" ? "call_failed" : "ended");
     lastCallRef.current = null;
-  }, [callEndReason, callState, finishCall]);
+  }, [callEndReason, callState, finishCall, enabled, conversation?.id]);
 
   useEffect(() => {
     return () => {

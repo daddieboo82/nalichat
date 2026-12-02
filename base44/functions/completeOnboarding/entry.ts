@@ -99,4 +99,4 @@ export async function handleCompleteOnboarding(req: Request, createClient = crea
   }
 }
 
-Deno.serve(handleCompleteOnboarding);
+Deno.serve((req) => handleCompleteOnboarding(req));

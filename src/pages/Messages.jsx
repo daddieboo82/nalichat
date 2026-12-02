@@ -282,12 +282,14 @@ export default function Messages() {
       if (
         res?.data?.success !== true ||
         res?.data?.viewerUserId !== currentUser?.id ||
-        !Array.isArray(res?.data?.users)
+        !Array.isArray(res?.data?.users) ||
+        !Array.isArray(res?.data?.contacts)
       ) {
         throw new Error("User directory response was not confirmed.");
       }
-      return res.data?.users || [];
+      return { users: res.data.users, contacts: res.data.contacts };
     },
+    select: (directory) => directory.users,
     enabled: !!currentUser?.id,
     refetchOnMount: "always",
     refetchOnWindowFocus: true,

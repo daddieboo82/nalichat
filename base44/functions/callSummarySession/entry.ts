@@ -30,7 +30,10 @@ import {
 } from '../../shared/callSummaryStartLock.ts';
 
 const REQUEST_KEY_PATTERN = /^[A-Za-z0-9._:-]{8,128}$/;
-const MAX_CAPTURE_BYTES = 200 * 1024 * 1024;
+// The transcription provider supports at most 25 MB per audio file.
+const MAX_CAPTURE_BYTES = 25 * 1000 * 1000;
+// Fail closed on new recordings until private storage and transcription are verified.
+const PRIVATE_CAPTURE_READY = false;
 const PROVIDER_TIMEOUT_MS = 60 * 1000;
 const CAPTURE_UPLOAD_GRACE_MS = 10 * 60 * 1000;
 const CAPTURE_CLOCK_TOLERANCE_MS = 5000;
@@ -833,6 +836,10 @@ Deno.serve(async (req) => {
       && new Date(user.timeout_until).getTime() > Date.now()
     ) {
       return jsonError(403, 'TIMED_OUT', 'This action is unavailable during a timeout.');
+    }
+
+    if (!PRIVATE_CAPTURE_READY && ['start', 'register_capture', 'generate'].includes(body?.action)) {
+      return jsonError(503, 'PRIVATE_CAPTURE_UNAVAILABLE', 'Private call recording is temporarily unavailable.');
     }
 
     switch (body?.action) {

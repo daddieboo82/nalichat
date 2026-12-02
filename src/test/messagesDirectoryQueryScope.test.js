@@ -11,7 +11,9 @@ describe('Messages public directory query', () => {
 
     expect(block).toContain('res?.data?.viewerUserId !== currentUser?.id');
     expect(block).toContain('!Array.isArray(res?.data?.users)');
-    expect(block).toContain('return res.data?.users || []');
+    expect(block).toContain('return { users: res.data.users, contacts: res.data.contacts }');
+    expect(block).toContain('select: (directory) => directory.users');
+    expect(block).toContain('!Array.isArray(res?.data?.contacts)');
     expect(block).not.toContain('messageId');
     expect(block).not.toContain('Reaction update was not confirmed.');
   });

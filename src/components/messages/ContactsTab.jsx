@@ -50,7 +50,7 @@ export default function ContactsTab({ currentUserId, onMessageContact }) {
     isError: directoryError,
     refetch: refetchDirectory,
   } = useQuery({
-    queryKey: ["messenger-directory", currentUserId],
+    queryKey: ["users", "presence", currentUserId],
     queryFn: () => loadMessengerDirectory(currentUserId),
     enabled: !!currentUserId,
     refetchOnMount: "always",
@@ -81,7 +81,6 @@ export default function ContactsTab({ currentUserId, onMessageContact }) {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["messenger-directory", currentUserId] });
       queryClient.invalidateQueries({ queryKey: ["users", "presence", currentUserId] });
     },
     onError: () => toast.error("Couldn't remove contact. Please try again."),
@@ -114,7 +113,6 @@ export default function ContactsTab({ currentUserId, onMessageContact }) {
         source: "messenger_discovery",
         target_user_id: data?.targetUserId || "",
       });
-      queryClient.invalidateQueries({ queryKey: ["messenger-directory", currentUserId] });
       queryClient.invalidateQueries({ queryKey: ["users", "presence", currentUserId] });
     },
     onError: () => toast.error("Couldn't add contact. Please try again."),

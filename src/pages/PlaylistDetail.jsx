@@ -314,7 +314,7 @@ export default function PlaylistDetail() {
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:flex-row lg:gap-6 lg:overflow-hidden lg:p-6">
         {/* Now Playing */}
         {currentTrack && (
-          <div className="flex shrink-0 flex-col gap-3 lg:w-80">
+          <div className="flex shrink-0 flex-col gap-3 lg:w-80 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
             <div className="flex items-center gap-3 lg:block">
             <div className="nali-playlist-art h-14 w-14 shrink-0 aspect-square lg:h-auto lg:w-full bg-gradient-to-br from-primary/20 to-accent/20 rounded-xl flex items-center justify-center overflow-hidden">
               {currentTrack.image_url ? (

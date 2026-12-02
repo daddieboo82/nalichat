@@ -15,6 +15,7 @@ export default function PullToRefresh({ onRefresh, className, children }) {
   const isMobile = useIsMobile();
   const scrollRef = useRef(null);
   const startY = useRef(0);
+  const startX = useRef(0);
   const pulling = useRef(false);
   const activeScrollerRef = useRef(null);
   const [pull, setPull] = useState(0);
@@ -43,14 +44,16 @@ export default function PullToRefresh({ onRefresh, className, children }) {
     activeScrollerRef.current = scroller || wrapper;
     if (activeScrollerRef.current.scrollTop <= 0) {
       startY.current = e.touches[0].clientY;
+      startX.current = e.touches[0].clientX;
       pulling.current = true;
     }
   };
 
   const onTouchMove = (e) => {
     if (!pulling.current) return;
+    if (e.touches.length !== 1) { pulling.current = false; setPull(0); return; }
     const delta = e.touches[0].clientY - startY.current;
-    if (delta <= 0 || activeScrollerRef.current?.scrollTop > 0) {
+    if (delta <= 0 || Math.abs(e.touches[0].clientX - startX.current) > Math.abs(delta) || activeScrollerRef.current?.scrollTop > 0) {
       pulling.current = false;
       setPull(0);
       return;
@@ -111,7 +114,7 @@ export default function PullToRefresh({ onRefresh, className, children }) {
       </div>
       <div
         ref={scrollRef}
-        className={cn("min-h-0 flex-1", className)}
+        className={cn("min-h-0 flex-1 overflow-y-auto [-webkit-overflow-scrolling:touch]", className)}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}

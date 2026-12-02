@@ -15,3 +15,12 @@ it('bounds shared sheets and confirmation dialogs to the viewport', () => {
 it('allows desktop playlist controls to scroll in short windows', () => {
   expect(source('pages/PlaylistDetail.jsx')).toContain('lg:w-80 lg:min-h-0 lg:overflow-y-auto');
 });
+
+it('keeps global audio clearance consistent with the mobile navigation breakpoint', () => {
+  const player = source('components/audio/GlobalAudioPlayer.jsx');
+  const layout = source('components/layout/AppLayout.jsx');
+  expect(player).toContain('lg:bottom-[3.75rem]');
+  expect(player).not.toContain('md:bottom-[53px]');
+  expect(layout).toContain('md:pb-[calc(9rem+env(safe-area-inset-bottom))]');
+  expect(layout).toContain('lg:pb-[5.5rem]');
+});

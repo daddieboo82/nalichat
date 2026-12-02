@@ -27,7 +27,7 @@ export default function GlobalAudioPlayer() {
         initial={{ y: 100, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 100, opacity: 0 }}
-        className="nali-global-player fixed bottom-[calc(3.75rem+env(safe-area-inset-bottom))] md:bottom-[53px] left-0 right-0 z-50 bg-black/95 backdrop-blur-3xl border-t border-white/10 shadow-[0_-20px_40px_-10px_rgba(0,0,0,0.5)] text-white safe-bottom"
+        className="nali-global-player fixed bottom-[calc(3.75rem+env(safe-area-inset-bottom))] lg:bottom-[3.75rem] left-0 right-0 z-50 bg-black/95 backdrop-blur-3xl border-t border-white/10 shadow-[0_-20px_40px_-10px_rgba(0,0,0,0.5)] text-white"
       >
         {/* Progress Bar Top */}
         <div className="absolute top-0 left-0 right-0 h-1.5 bg-white/10 group cursor-pointer hover:h-2 transition-all" onClick={(e) => {

@@ -5,6 +5,7 @@ const password = process.env.E2E_USER_PASSWORD;
 
 async function checkScroll(page, route) {
   await page.goto(route, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByText('Loading app...', { exact: true })).toBeHidden({ timeout: 30000 });
   await expect.poll(() => new URL(page.url()).pathname).toBe(route);
   const root = page.locator('[data-page-scroll-root]').last();
   await expect(root).toBeVisible({ timeout: 30000 });
@@ -31,6 +32,11 @@ async function checkScroll(page, route) {
 for (const route of ['/', '/explore', '/pricing', '/challenges']) {
   test('public scroll boundary ' + route, async ({ page }) => {
     await checkScroll(page, route);
+    const viewport = page.viewportSize();
+    if (viewport && viewport.width < viewport.height) {
+      await page.setViewportSize({ width: viewport.height, height: viewport.width });
+      await checkScroll(page, route);
+    }
   });
 }
 
@@ -46,6 +52,11 @@ test.describe('authenticated scroll boundaries', () => {
   for (const route of ['/files','/settings','/playlists','/leaderboard','/analytics','/cover-art','/music-video-generator','/meetings','/battles','/record','/profile','/squad','/live-tv']) {
     test('protected scroll boundary ' + route, async ({ page }) => {
       await checkScroll(page, route);
+      const viewport = page.viewportSize();
+      if (viewport && viewport.width < viewport.height) {
+        await page.setViewportSize({ width: viewport.height, height: viewport.width });
+        await checkScroll(page, route);
+      }
     });
   }
 });

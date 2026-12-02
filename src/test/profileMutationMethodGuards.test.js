@@ -19,7 +19,7 @@ for (const path of [
     it('requires POST before profile state mutation work', async () => {
       const source = await readText(path);
       const methodGuard = source.indexOf("if (req.method !== 'POST')");
-      const auth = source.indexOf('const base44 = createClientFromRequest(req)');
+      const auth = source.search(/const base44 = (?:createClientFromRequest|createClient)\(req\)/);
       const bodyRead = bodyReadIndex(source);
 
       expect(methodGuard).toBeGreaterThanOrEqual(0);

@@ -21,7 +21,8 @@ export default function PullToRefresh({ onRefresh, className, children }) {
   const [refreshing, setRefreshing] = useState(false);
 
   const onTouchStart = (e) => {
-    if (!isMobile || refreshing) return;
+    pulling.current = false;
+    if (!isMobile || refreshing || e.touches.length !== 1) return;
     const wrapper = scrollRef.current;
     if (!wrapper) return;
 
@@ -49,6 +50,11 @@ export default function PullToRefresh({ onRefresh, className, children }) {
   const onTouchMove = (e) => {
     if (!pulling.current) return;
     const delta = e.touches[0].clientY - startY.current;
+    if (delta <= 0 || activeScrollerRef.current?.scrollTop > 0) {
+      pulling.current = false;
+      setPull(0);
+      return;
+    }
     if (delta > 0) {
       // Resistance curve so it feels rubbery
       setPull(Math.min(delta * 0.5, THRESHOLD + 30));
@@ -109,6 +115,7 @@ export default function PullToRefresh({ onRefresh, className, children }) {
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
+        onTouchCancel={() => { pulling.current = false; activeScrollerRef.current = null; if (!refreshing) setPull(0); }}
         style={{
           transform: `translateY(${pull}px)`,
           transition: pulling.current ? "none" : "transform 0.25s ease",

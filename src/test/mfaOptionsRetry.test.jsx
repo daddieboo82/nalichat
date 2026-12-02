@@ -22,3 +22,17 @@ it('recovers configured sign-in methods after a temporary loading failure', asyn
   expect(screen.queryByRole('alert')).toBeNull();
   expect(loadSignInOptions).toHaveBeenCalledTimes(2);
 });
+
+it('offers email reauthentication on native iOS even when providers are enabled', async () => {
+  vi.stubGlobal('Capacitor', { isNativePlatform: () => true, getPlatform: () => 'ios' });
+  try {
+    loadSignInOptions.mockResolvedValueOnce({
+      auth_config: { enable_username_password: true, enable_google_login: true, enable_sso_login: true },
+    });
+    render(<Mfa />);
+    await screen.findByLabelText('Email');
+    expect(screen.queryByRole('button', { name: /continue with/i })).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

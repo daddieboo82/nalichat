@@ -21,7 +21,7 @@ import { useCall, isCallSignal } from "@/hooks/useCall";
 import { useTypingIndicator } from "@/hooks/useTypingIndicator";
 import CallOverlay from "./CallOverlay";
 import CallSummaryPanel from "./CallSummaryPanel";
-import { useCallSummary } from "@/hooks/useCallSummary";
+import { useCallSummary, CALL_SUMMARY_PRIVATE_UPLOAD_READY } from "@/hooks/useCallSummary";
 import { motion, AnimatePresence } from "framer-motion";
 import { getChatTheme } from "@/lib/chatThemes";
 import { toast } from "sonner";
@@ -226,7 +226,7 @@ export default React.memo(function ChatView({ conversation, messages, isLoading,
   // --- WebRTC call engine (audio + video) ---
   const callActions = useCall({ conversation, messages, currentUser, otherUser: other });
   const [summaryOpen, setSummaryOpen] = useState(false);
-  const summaryEnabled = conversation?.type !== "group" && conversation?.participant_ids?.length === 2 && !!currentUser?.id && !isBlocked;
+  const summaryEnabled = CALL_SUMMARY_PRIVATE_UPLOAD_READY && conversation?.type !== "group" && conversation?.participant_ids?.length === 2 && !!currentUser?.id && !isBlocked;
   const summaryActions = useCallSummary({ callState: callActions.callState, localStream: callActions.localStream, conversation, currentUser, enabled: summaryEnabled });
   const summarySession = summaryActions.data?.session;
   const summaryMatches = summaryEnabled && summarySession?.conversation_id === conversation?.id && summarySession?.participant_ids?.includes(currentUser?.id) && (!callActions.callState || summarySession.call_id === callActions.callState.callId);

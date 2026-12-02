@@ -43,7 +43,9 @@ export function useCallSummary({
   const dataRef = useRef(null);
   const refreshInFlightScopeRef = useRef(null);
   const requestScopeRef = useRef("");
-  const requestScope = `${callState?.callId || ""}:${conversation?.id || ""}`;
+  const requestScope = `${callState?.callId || ""}:${conversation?.id || ""}:${currentUser?.id || ""}`;
+  const identityRef = useRef(null);
+  identityRef.current = { callId: callState?.callId, conversationId: conversation?.id, userId: currentUser?.id, enabled };
   requestScopeRef.current = requestScope;
 
   const entitled = hasEntitlement("calls.summary");
@@ -51,7 +53,11 @@ export function useCallSummary({
   if (callState?.callId) lastCallRef.current = callState;
 
   const applyData = useCallback((next) => {
-    if (next?.session) {
+    const identity = identityRef.current;
+    if (next?.session && identity?.enabled && identity.userId
+      && next.session.conversation_id === identity.conversationId
+      && next.session.participant_ids?.includes(identity.userId)
+      && (!identity.callId || next.session.call_id === identity.callId)) {
       setData(next);
       setError(null);
     }
@@ -145,7 +151,11 @@ export function useCallSummary({
   useEffect(() => {
     const shouldCapture = shouldCaptureCallSummary({
       callStatus: callState?.status,
-      captureAllowed: data?.capture_allowed,
+      captureAllowed: enabled && data?.capture_allowed === true
+        && !!callState?.callId && data?.session?.call_id === callState.callId
+        && data?.session?.conversation_id === conversation?.id
+        && data?.session?.participant_ids?.includes(currentUser?.id)
+        && data?.consents?.some(item => item.participant_id === currentUser?.id && item.state === "accepted"),
       localStream,
     });
     if (!shouldCapture) {
@@ -183,10 +193,13 @@ export function useCallSummary({
     recorder.onstop = () => {
       const stoppedAt = new Date().toISOString();
       const currentData = dataRef.current;
-      recorderRef.current = null;
+      if (recorderRef.current === recorder) recorderRef.current = null;
       if (
         !captureSessionId
         || currentData?.session?.id !== captureSessionId
+        || identityRef.current?.conversationId !== currentData?.session?.conversation_id
+        || identityRef.current?.userId !== currentUser?.id
+        || (identityRef.current?.callId && identityRef.current.callId !== currentData?.session?.call_id)
         || captureChunks.length === 0
         || !canUploadCallCapture(currentData, currentUser?.id)
       ) {
@@ -224,7 +237,13 @@ export function useCallSummary({
   }, [
     applyData,
     callState?.status,
+    callState?.callId,
+    conversation?.id,
+    enabled,
     data?.capture_allowed,
+    data?.consents,
+    data?.session?.call_id,
+    data?.session?.conversation_id,
     data?.session?.id,
     localStream,
     pauseForCaptureFailure,

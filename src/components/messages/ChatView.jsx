@@ -20,6 +20,8 @@ import { copyToClipboard } from "@/lib/clipboard";
 import { useCall, isCallSignal } from "@/hooks/useCall";
 import { useTypingIndicator } from "@/hooks/useTypingIndicator";
 import CallOverlay from "./CallOverlay";
+import CallSummaryPanel from "./CallSummaryPanel";
+import { useCallSummary } from "@/hooks/useCallSummary";
 import { motion, AnimatePresence } from "framer-motion";
 import { getChatTheme } from "@/lib/chatThemes";
 import { toast } from "sonner";
@@ -223,6 +225,13 @@ export default React.memo(function ChatView({ conversation, messages, isLoading,
 
   // --- WebRTC call engine (audio + video) ---
   const callActions = useCall({ conversation, messages, currentUser, otherUser: other });
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const summaryEnabled = conversation?.type !== "group" && conversation?.participant_ids?.length === 2 && !!currentUser?.id && !isBlocked;
+  const summaryActions = useCallSummary({ callState: callActions.callState, localStream: callActions.localStream, conversation, currentUser, enabled: summaryEnabled });
+  const summarySession = summaryActions.data?.session;
+  const summaryMatches = summaryEnabled && summarySession?.conversation_id === conversation?.id && summarySession?.participant_ids?.includes(currentUser?.id) && (!callActions.callState || summarySession.call_id === callActions.callState.callId);
+  const scopedSummary = summaryMatches ? summaryActions : { ...summaryActions, data: null, capturing: false };
+  useEffect(() => { setSummaryOpen(false); }, [conversation?.id, currentUser?.id]);
 
   const displayName = conversation?.type === "group" ? conversation.name : (other?.display_name || other?.full_name || "Unknown");
   const avatarSrc = conversation?.type === "group" ? conversation?.avatar_url : other?.avatar_url;
@@ -315,6 +324,7 @@ export default React.memo(function ChatView({ conversation, messages, isLoading,
                 <DropdownMenuItem onClick={() => startCall('video')} className="py-2.5 rounded-lg cursor-pointer" aria-label="Video Call" title="Video Call">
                   <Video className="w-4 h-4 mr-2 text-muted-foreground" /> Video Call
                 </DropdownMenuItem>
+                {summaryEnabled && <DropdownMenuItem onClick={() => setSummaryOpen(value => !value)} className="py-2.5 rounded-lg cursor-pointer">Call summaries</DropdownMenuItem>}
                 {conversation?.type === "group" && (
                   <DropdownMenuItem onClick={() => setShowGroupInfo(true)} className="py-2.5 rounded-lg cursor-pointer text-primary focus:text-primary">
                     <Info className="w-4 h-4 mr-2" /> Group Info
@@ -565,6 +575,12 @@ export default React.memo(function ChatView({ conversation, messages, isLoading,
         />
       )}
 
+      {summaryOpen && summaryEnabled && !callActions.callState && (
+        <div className="absolute inset-0 z-40 bg-background/80 flex flex-col items-end p-4">
+          <Button variant="outline" onClick={() => setSummaryOpen(false)}>Close summaries</Button>
+          {summaryMatches ? <CallSummaryPanel summaryActions={scopedSummary} participants={users || []} /> : <p className="mt-4 text-sm text-muted-foreground">No call summary available for this conversation.</p>}
+        </div>
+      )}
       {/* WebRTC Call Overlay — real audio/video engine */}
       <CallOverlay
         callState={callActions.callState}
@@ -580,6 +596,7 @@ export default React.memo(function ChatView({ conversation, messages, isLoading,
         onEnd={callActions.endCall}
         onToggleMute={callActions.toggleMute}
         onToggleVideo={callActions.toggleVideo}
+        summaryPanel={summaryEnabled && callActions.callState?.status === "connected" ? <CallSummaryPanel summaryActions={scopedSummary} participants={users || []} inCall /> : null}
       />
     </div>
   );

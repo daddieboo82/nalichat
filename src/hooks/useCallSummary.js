@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { authorizedUpload } from "@/lib/authorizedUpload";
-import { createAiRequestKey } from "@/lib/aiUsage";
+// Fail closed until the consent-bound private recording upload is implemented.
+export const CALL_SUMMARY_PRIVATE_UPLOAD_READY = false;
+async function authorizedUpload() {
+  throw new Error("Private call recording storage is not available yet.");
+}
+function createAiRequestKey(feature, identity) {
+  return `${feature}:${identity}`;
+}
 import {
   CALL_SUMMARY_POLL_MS,
   callSummaryError,
@@ -31,6 +37,7 @@ export function useCallSummary({
   currentUser,
   enabled = true,
 }) {
+  enabled = enabled && CALL_SUMMARY_PRIVATE_UPLOAD_READY;
   const { hasEntitlement, isLoading: subscriptionLoading } = useSubscription();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);

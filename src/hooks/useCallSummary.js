@@ -148,6 +148,8 @@ export function useCallSummary({
     return uploadPromiseRef.current;
   }, []);
 
+  const ownConsentAccepted = data?.consents?.some(item => item.participant_id === currentUser?.id && item.state === "accepted") === true;
+
   useEffect(() => {
     const shouldCapture = shouldCaptureCallSummary({
       callStatus: callState?.status,
@@ -155,7 +157,7 @@ export function useCallSummary({
         && !!callState?.callId && data?.session?.call_id === callState.callId
         && data?.session?.conversation_id === conversation?.id
         && data?.session?.participant_ids?.includes(currentUser?.id)
-        && data?.consents?.some(item => item.participant_id === currentUser?.id && item.state === "accepted"),
+        && ownConsentAccepted,
       localStream,
     });
     if (!shouldCapture) {
@@ -241,8 +243,9 @@ export function useCallSummary({
     conversation?.id,
     enabled,
     data?.capture_allowed,
-    data?.consents,
+    ownConsentAccepted,
     data?.session?.call_id,
+    data?.session?.participant_ids?.includes(currentUser?.id),
     data?.session?.conversation_id,
     data?.session?.id,
     localStream,

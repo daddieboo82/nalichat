@@ -15,6 +15,7 @@ function validBirthdate(value: unknown) {
 }
 
 Deno.serve(async (req) => {
+  let stage = 'authentication';
   try {
     if (req.method !== 'POST') {
       return Response.json({ error: 'Method not allowed' }, { status: 405 });
@@ -39,6 +40,7 @@ Deno.serve(async (req) => {
       });
     }
 
+    stage = 'rate_limit';
     const writeRate = await consumeHourlyLimit(
       base44.asServiceRole.entities,
       user.id,
@@ -49,6 +51,7 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Rate limit exceeded. Please try again later.' }, { status: 429 });
     }
 
+    stage = 'validation';
     const body = await readJsonBodyLimited(req, 16 * 1024);
     const displayName = String(body?.display_name || '').trim().slice(0, 120);
 
@@ -73,6 +76,7 @@ Deno.serve(async (req) => {
       patch.birthdate = birthdate;
     }
 
+    stage = 'profile_save';
     await base44.asServiceRole.entities.User.update(user.id, patch);
     return Response.json({
       success: true,
@@ -83,7 +87,8 @@ Deno.serve(async (req) => {
   } catch (error) {
     const bodyError = requestBodyErrorResponse(error);
     if (bodyError) return bodyError;
-    console.error('completeOnboarding error:', error);
+    const status = Number((error as any)?.response?.status ?? (error as any)?.status ?? 0);
+    console.error('completeOnboarding error:', { stage, status: Number.isInteger(status) && status >= 100 && status <= 599 ? status : null });
     return Response.json({ error: 'Could not complete onboarding' }, { status: 500 });
   }
 });

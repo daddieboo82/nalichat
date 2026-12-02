@@ -179,9 +179,19 @@ Deno.serve(async (req) => {
       const lookup = await fetch(apiBase() + '/v1/billing/subscriptions/' + encodeURIComponent(prior.subscription_id), {
         headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
       });
-      // Missing under current credentials does not establish closure.
+      // An agreement this merchant cannot see (404/400) was created under a
+      // different PayPal merchant account. These credentials cannot bill,
+      // activate or cancel it, so returning a blocking error would strand the
+      // customer permanently with no way to ever subscribe again. Retire the
+      // unusable local row and let this checkout proceed under the current
+      // merchant. The record keeps its agreement id for billing review.
       if (lookup.status === 404 || lookup.status === 400) {
-        return Response.json({ error: "Previous PayPal agreement could not be verified. Contact billing support before starting another subscription.", code: "PAYPAL_AGREEMENT_RECONCILIATION_REQUIRED" }, { status: 409 });
+        console.warn('Retiring PayPal agreement not visible to current merchant', {
+          subscriptionRecordId: prior.id,
+          httpStatus: lookup.status,
+        });
+        await releaseAbandoned(prior);
+        continue;
       }
       if (!lookup.ok) return Response.json({ error: 'Unable to verify previous PayPal billing' }, { status: 503 });
       const remote = await lookup.json();

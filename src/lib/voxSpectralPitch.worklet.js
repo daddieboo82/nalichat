@@ -1,3 +1,6 @@
+/* global AudioWorkletProcessor, registerProcessor, sampleRate */
+// AudioWorkletGlobalScope globals: this module is evaluated inside an
+// AudioWorklet, not the window context, so they are declared above.
 import { createVoxSpectralStream } from './voxSpectralPitch.js';
 
 // Experimental fixed-ratio processor. A separate stream per channel preserves

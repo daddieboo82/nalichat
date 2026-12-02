@@ -75,14 +75,14 @@ Deno.serve(async (req: Request) => {
         headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
       });
       if (!response.ok) {
-        // A 404 under this merchant does not prove the agreement was never
-        // billed under another merchant. Give the buyer an actionable status
-        // without silently deleting or restarting a recurring subscription.
+        // An agreement created under a previous PayPal merchant cannot be
+        // resumed with these credentials. Skip it rather than dead-ending the
+        // buyer, so they can start a fresh checkout instead.
         if (response.status === 404) {
-          return Response.json({
-            error: 'Your earlier PayPal agreement cannot be found in the current billing account. Contact NaliChat support for billing reconciliation before starting another subscription.',
-            code: 'PAYPAL_AGREEMENT_RECONCILIATION_REQUIRED',
-          }, { status: 409 });
+          console.warn('Skipping PayPal agreement not visible to current merchant', {
+            subscriptionRecordId: record.id,
+          });
+          continue;
         }
         return Response.json({ error: 'Unable to verify all existing PayPal agreements' }, { status: 503 });
       }

@@ -16,6 +16,12 @@ function setup(user = {id:'user-a'}) {
   return {call,update,get,create,api};
 }
 describe('onboarding handler runtime', () => {
+  it('rejects non-POST before creating an authenticated client', async () => {
+    const client = vi.fn();
+    const response = await handler(new Request('https://example.test/onboarding'), client);
+    expect(response.status).toBe(405);
+    expect(client).not.toHaveBeenCalled();
+  });
   it('rejects unauthenticated requests', async () => {
     const s=setup(null); expect((await s.call()).status).toBe(401); expect(s.update).not.toHaveBeenCalled();
   });

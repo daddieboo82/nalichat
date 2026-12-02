@@ -14,13 +14,13 @@ function validBirthdate(value: unknown) {
   return raw;
 }
 
-Deno.serve(async (req) => {
+export async function handleCompleteOnboarding(req: Request, createClient = createClientFromRequest) {
   let stage = 'authentication';
   try {
     if (req.method !== 'POST') {
       return Response.json({ error: 'Method not allowed' }, { status: 405 });
     }
-    const base44 = createClientFromRequest(req);
+    const base44 = createClient(req);
     const user = await base44.auth.me();
     if (!user?.id) return Response.json({ error: 'Unauthorized' }, { status: 401 });
     if (user.is_banned) return Response.json({ error: 'banned' }, { status: 403 });
@@ -77,7 +77,13 @@ Deno.serve(async (req) => {
     }
 
     stage = 'profile_save';
-    await base44.asServiceRole.entities.User.update(user.id, patch);
+    const saved = await base44.asServiceRole.entities.User.update(user.id, patch);
+    if (saved?.id !== user.id || saved?.onboarding_completed !== true) {
+      const persisted = await base44.asServiceRole.entities.User.get(user.id);
+      if (persisted?.id !== user.id || persisted?.onboarding_completed !== true) {
+        throw new Error('Onboarding write not confirmed');
+      }
+    }
     return Response.json({
       success: true,
       action: 'complete_onboarding',
@@ -91,4 +97,6 @@ Deno.serve(async (req) => {
     console.error('completeOnboarding error:', { stage, status: Number.isInteger(status) && status >= 100 && status <= 599 ? status : null });
     return Response.json({ error: 'Could not complete onboarding' }, { status: 500 });
   }
-});
+}
+
+Deno.serve(handleCompleteOnboarding);

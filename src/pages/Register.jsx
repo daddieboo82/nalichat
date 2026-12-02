@@ -1,3 +1,4 @@
+import { isNativeIosApp } from "@/lib/isNativeIosApp";
 import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
@@ -35,7 +36,7 @@ const passwordRecommendations = (password) => [
 ];
 
 export default function Register() {
-  const isNativeIos = typeof window !== "undefined" && window.Capacitor?.isNativePlatform?.() && window.Capacitor?.getPlatform?.() === "ios";
+  const isNativeIos = isNativeIosApp();
   // Keep paid-plan intent visible throughout registration; account creation
   // remains free and never starts a charge.
   const returnDestination = safeReturnTo();
@@ -137,7 +138,7 @@ export default function Register() {
       setShowOtp(true);
       trackProductEvent("registration_otp_sent", { source: "email" });
     } catch (err) {
-      const safeReason = registrationErrorMessage(err);
+      const safeReason = registrationErrorMessage(err, { allowGoogle: !isNativeIos });
       const httpStatus = authenticationHttpStatus(err);
       trackPaywallEvent("registration_failed", {
       ...signupPlanContext,

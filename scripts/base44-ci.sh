@@ -36,7 +36,7 @@ fi
 
 echo "==> Running authenticated production E2E (desktop, Android-sized mobile, iPhone-sized mobile)"
 E2E_BASE_URL="${E2E_BASE_URL:-https://nalichat.org}" \
-  npx playwright test e2e/authenticated-smoke.spec.js \
+  npx playwright test e2e/authenticated-smoke.spec.js e2e/page-scrolling.spec.js \
   --project=chromium \
   --project=mobile-chromium \
   --project=iphone-16-simulation

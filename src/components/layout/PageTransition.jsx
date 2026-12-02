@@ -13,6 +13,7 @@ export default function PageTransition({ children, scroll = true }) {
   const reduceMotion = useReducedMotion();
   return (
     <motion.div
+      data-page-scroll-root=""
       variants={variants}
       initial={reduceMotion ? false : "initial"}
       animate="animate"

@@ -31,8 +31,15 @@ export default function MobileNav() {
     }
     if (tabPath === path) {
       // Tapping the active tab scrolls to top
-      const scroller = document.querySelector("main");
-      scroller?.scrollTo?.({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+      const root = document.querySelector("[data-page-scroll-root]");
+      if (!root) return;
+      const candidates = [root, ...root.querySelectorAll("*")];
+      for (const scroller of candidates) {
+        if (scroller.clientHeight > 0 && scroller.scrollHeight > scroller.clientHeight + 1 &&
+            /^(auto|scroll)$/.test(window.getComputedStyle(scroller).overflowY)) {
+          scroller.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+        }
+      }
       return;
     }
     navigate(tabPath);

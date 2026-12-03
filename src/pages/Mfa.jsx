@@ -1,3 +1,4 @@
+import { isNativeIosApp } from "@/lib/isNativeIosApp";
 import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -75,7 +76,8 @@ function ConfirmIdentity({ returnTo, onChallenge, initialError }) {
   };
 
   const withProvider = (provider) => signInWithProvider(provider, returnTo, { manage: true }).catch(setError);
-  const providers = options ? PROVIDERS.filter((provider) => options[provider.flag] ?? provider.id === "google") : [];
+  const allowProviders = !isNativeIosApp();
+  const providers = options && allowProviders ? PROVIDERS.filter((provider) => options[provider.flag] ?? provider.id === "google") : [];
 
   return (
     <>
@@ -96,7 +98,7 @@ function ConfirmIdentity({ returnTo, onChallenge, initialError }) {
               Continue with {provider.name}
             </Button>
           ))}
-          {(options.enable_sso_login || options.use_workspace_sso) && (
+          {allowProviders && (options.enable_sso_login || options.use_workspace_sso) && (
             <Button variant="outline" className="w-full h-12 text-sm font-medium" onClick={() => withProvider("sso")}>
               Continue with SSO
             </Button>

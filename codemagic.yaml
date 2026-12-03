@@ -630,7 +630,7 @@ workflows:
 
   ios-ipa:
     name: NaliChat iOS IPA
-    instance_type: mac_mini_m2
+    instance_type: mac_mini_m4
     integrations:
       app_store_connect: "NaliChat App Store Upload"
     max_build_duration: 60

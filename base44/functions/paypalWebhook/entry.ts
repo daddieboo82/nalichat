@@ -86,6 +86,28 @@ async function fetchSubscriptionBillingInfo(token: string, subscriptionId: strin
   }
 }
 
+// Retry only the read-only provider lookup; never retry a charge or agreement mutation.
+async function lookupSubscriptionWithRetry(url: string, token: string): Promise<Response> {
+  const delays = [250, 750];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+        signal: AbortSignal.timeout(5000),
+      });
+      const transient = [408, 429, 500, 502, 503, 504].includes(response.status);
+      if (!transient || attempt >= delays.length) return response;
+      // Leave throttled requests to PayPal's webhook redelivery schedule.
+      if (response.status === 429 || response.headers.has('Retry-After')) return response;
+      await response.body?.cancel().catch(() => {});
+    } catch (error) {
+      if (attempt >= delays.length) throw new Error('PayPal subscription lookup network failure');
+    }
+    await new Promise(resolve => setTimeout(resolve, delays[attempt]));
+  }
+}
+
 // The subscription plan IDs this merchant configured, so an agreement's
 // plan_id can be resolved back to the plan the buyer actually paid for.
 const AGREEMENT_PLANS = [
@@ -351,9 +373,7 @@ Deno.serve(async (req) => {
     // A sale/refund event identifies a billing agreement, but does not itself
     // prove that the agreement belongs to this user or merchant. Verify the
     // provider-side subscription binding before changing paid access.
-    const lookup = await fetch(apiBase() + '/v1/billing/subscriptions/' + encodeURIComponent(subscriptionId), {
-      headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
-    });
+    const lookup = await lookupSubscriptionWithRetry(apiBase() + '/v1/billing/subscriptions/' + encodeURIComponent(subscriptionId), token);
     if (!lookup.ok) {
       await entities.PayPalWebhookEvent.update(ledger.id, {
         processing_state: 'failed',

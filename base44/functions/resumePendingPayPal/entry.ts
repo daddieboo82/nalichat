@@ -75,14 +75,13 @@ Deno.serve(async (req: Request) => {
         headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
       });
       if (!response.ok) {
-        // An agreement created under a previous PayPal merchant cannot be
-        // resumed with these credentials. Skip it rather than dead-ending the
-        // buyer, so they can start a fresh checkout instead.
-        if (response.status === 404) {
-          console.warn('Skipping PayPal agreement not visible to current merchant', {
-            subscriptionRecordId: record.id,
-          });
-          continue;
+        // Inaccessible does not mean canceled. Do not offer any approval
+        // while another agreement may remain open under different credentials.
+        if (response.status === 404 || response.status === 400) {
+          return Response.json({
+            error: 'We cannot verify your previous PayPal agreement. Contact billing support for review before continuing.',
+            code: 'PAYPAL_AGREEMENT_RECONCILIATION_REQUIRED',
+          }, { status: 409 });
         }
         return Response.json({ error: 'Unable to verify all existing PayPal agreements' }, { status: 503 });
       }
@@ -94,7 +93,7 @@ Deno.serve(async (req: Request) => {
       if (remote.status === 'ACTIVE' || remote.status === 'APPROVED') {
         return Response.json({ error: 'A PayPal agreement may already be approved. Review billing in Settings.' }, { status: 409 });
       }
-      if (remote.status === 'CANCELLED' || remote.status === 'EXPIRED' || remote.status === 'SUSPENDED') {
+      if (remote.status === 'CANCELLED' || remote.status === 'EXPIRED') {
         continue;
       }
       if (remote.status !== 'APPROVAL_PENDING') {

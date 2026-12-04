@@ -358,7 +358,7 @@ Deno.serve(async (req) => {
       await entities.PayPalWebhookEvent.update(ledger.id, {
         processing_state: 'failed',
         processed_at: new Date().toISOString(),
-        last_error: 'Unable to verify PayPal subscription identity',
+        last_error: `Unable to verify PayPal subscription identity (HTTP ${lookup.status})`,
       });
       return Response.json({ error: 'PayPal subscription verification unavailable' }, { status: 503 });
     }

@@ -193,7 +193,7 @@ describe("pricing plans", () => {
     mockStartCheckout.mockRejectedValueOnce(Object.assign(new Error("Checkout unavailable"), { code: "PAYPAL_CHECKOUT_UNCERTAIN" }));
     renderPricing();
     fireEvent.click(screen.getAllByRole("button", { name: "Continue to PayPal" })[0]);
-    expect(await screen.findByText("PayPal checkout needs a billing review.")).toBeTruthy();
+    expect(await screen.findByText("Let's finish your PayPal checkout.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Continue to PayPal" })).toBeNull();
     expect(screen.getAllByRole("button", { name: "Review existing billing" })).toHaveLength(2);
     expect(mockStartCheckout).toHaveBeenCalledTimes(1);
@@ -203,7 +203,7 @@ describe("pricing plans", () => {
     mockStartCheckout.mockRejectedValueOnce(Object.assign(new Error("Checkout unavailable"), { code: "PAYPAL_CHECKOUT_UNCERTAIN" }));
     const initial = renderPricing();
     fireEvent.click(screen.getAllByRole("button", { name: "Continue to PayPal" })[0]);
-    await screen.findByText("PayPal checkout needs a billing review.");
+    await screen.findByText("Let's finish your PayPal checkout.");
     initial.unmount();
     const reloaded = renderPricing();
     expect(screen.getAllByRole("button", { name: "Review existing billing" })).toHaveLength(2);
@@ -212,6 +212,17 @@ describe("pricing plans", () => {
     renderPricing();
     expect(screen.getAllByRole("button", { name: "Continue to PayPal" })).toHaveLength(2);
     expect(mockStartCheckout).toHaveBeenCalledTimes(1);
+  });
+
+  it("helps pending customers check status without opening another checkout", () => {
+    mockSubscription.current.subscription.hasPending = true;
+    renderPricing();
+    expect(screen.getByText("Complete your subscription")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Continue existing PayPal approval" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Check subscription status" }));
+    expect(mockSubscription.current.refetch).toHaveBeenCalledTimes(1);
+    expect(mockStartCheckout).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Continue to PayPal" })).toBeNull();
   });
 
   it("keeps temporary failure instructions visible and refreshes billing without paying", async () => {

@@ -7,15 +7,21 @@ it('keeps pending live agreements visible regardless of age', async () => {
  expect(guard).not.toContain('created_date');
  expect(s).not.toContain('pendingCutoff');
 });
-it('retires an agreement the current merchant cannot see instead of blocking checkout permanently', async () => {
+it('preserves inaccessible agreements and blocks replacement checkout', async () => {
  const s = await readFile('base44/functions/createPayPalSubscription/entry.ts','utf8');
  expect(s).not.toContain('ABANDONED_PENDING_MS');
  const lookup = s.slice(s.indexOf('if (lookup.status === 404'),s.indexOf('if (!lookup.ok)'));
- // A 404/400 means the agreement was created under a different PayPal
- // merchant. These credentials can never bill, activate or cancel it, so
- // blocking would strand the account with no way to ever subscribe again.
- expect(lookup).toContain('await releaseAbandoned(prior)');
- expect(lookup).toContain('continue');
- expect(lookup).not.toContain('PAYPAL_AGREEMENT_RECONCILIATION_REQUIRED');
+ expect(lookup).toContain('PAYPAL_AGREEMENT_RECONCILIATION_REQUIRED');
+ expect(lookup).toContain('return Response.json');
+ expect(lookup).not.toContain('releaseAbandoned');
+ expect(lookup).not.toContain('continue;');
  expect(s).toContain("['CANCELLED', 'EXPIRED'].includes(providerStatus)");
+});
+it('blocks approval resume when any previous agreement is inaccessible or suspended', async () => {
+ const s = await readFile('base44/functions/resumePendingPayPal/entry.ts','utf8');
+ const lookup = s.slice(s.indexOf('if (response.status === 404'),s.indexOf("return Response.json({ error: 'Unable to verify"));
+ expect(lookup).toContain('PAYPAL_AGREEMENT_RECONCILIATION_REQUIRED');
+ expect(lookup).not.toContain('continue;');
+ expect(s).not.toContain("remote.status === 'SUSPENDED'");
+ expect(s).toContain("remote.status !== 'APPROVAL_PENDING'");
 });

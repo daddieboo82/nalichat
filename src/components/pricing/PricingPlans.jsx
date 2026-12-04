@@ -458,25 +458,27 @@ export default function PricingPlans({
 
         {subscription.hasPending && !subscription.hasPaidAccess && (
           <div className="mx-auto mt-8 max-w-2xl rounded-xl border border-primary/40 bg-primary/5 p-4 text-center" role="status">
-            <p>{appleIAP.available ? "An earlier approval is pending. Check your subscription in Settings." : "Your account has an unresolved PayPal checkout record. We must verify the earlier agreement before starting another subscription."}</p>
+            <p className="text-lg font-bold">{appleIAP.available ? "Review your subscription" : "Complete your subscription"}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{appleIAP.available ? "An earlier approval is pending. Check your subscription in Settings." : "Your previous PayPal checkout is still pending. Continue where you left off, or check your billing status if you already approved it."}</p>
             {!appleIAP.available && isAuthenticated && (
-              <>
-              <Button className="mt-3 min-h-11" onClick={resumePayPal} disabled={resumingPayPal || Boolean(startingPlan)}>
+              <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center">
+              <Button className="min-h-12 w-full sm:w-auto" onClick={resumePayPal} disabled={resumingPayPal || Boolean(startingPlan)}>
                 {resumingPayPal && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
-                Continue existing PayPal approval
+                {resumingPayPal ? "Checking PayPal…" : "Continue existing PayPal approval"}
               </Button>
-              <Button variant="outline" className="mt-3 ml-2 min-h-11" onClick={() => navigate("/settings")}>Review billing in Settings</Button>
-              </>
+              <Button variant="outline" className="min-h-12 w-full sm:w-auto" onClick={() => refetch()} disabled={resumingPayPal || Boolean(startingPlan)}>Check subscription status</Button>
+              <Button variant="ghost" className="min-h-11 w-full sm:w-auto" onClick={() => navigate("/settings")}>Review billing in Settings</Button>
+              </div>
             )}
-            <p className="mt-2 text-xs text-muted-foreground">Continue approval only if PayPal still recognizes the earlier agreement. If it cannot be verified, no redirect or new subscription will be started. Contact billing support for reconciliation.</p>
+            <p className="mt-2 text-xs text-muted-foreground">We will check your existing agreement before continuing. If it cannot be verified, we will not start a new subscription.</p>
             <p className="mt-3 text-sm text-muted-foreground">If PayPal cannot find your previous agreement, <a className="font-semibold underline underline-offset-2" href="mailto:nalichat@nalichat.org?subject=NaliChat%20PayPal%20subscription%20review">contact billing support</a> so we can reconcile it without risking a duplicate charge.</p>
           </div>
         )}
 
         {checkoutRecoveryNeeded && !subscription.hasPending && !liveSubscriber && (
           <div className="mx-auto mt-8 max-w-2xl rounded-xl border border-primary/40 bg-primary/5 p-4 text-center" role="status">
-            <p className="font-semibold">PayPal checkout needs a billing review.</p>
-            <p className="mt-2 text-sm text-muted-foreground">The previous checkout result could not be confirmed. You can check whether PayPal recognizes an earlier approval, or review billing in Settings. Neither action creates a new subscription.</p>
+            <p className="font-semibold">Let's finish your PayPal checkout.</p>
+            <p className="mt-2 text-sm text-muted-foreground">We could not confirm your last checkout. Continue your earlier approval or check your billing status. These actions do not create a new subscription.</p>
             <p className="mt-2 text-sm text-muted-foreground">Still blocked? <a className="font-semibold underline underline-offset-2" href="mailto:nalichat@nalichat.org?subject=NaliChat%20blocked%20PayPal%20checkout">Contact billing support for a checkout review</a>. Do not start another PayPal agreement until the earlier attempt is verified.</p>
             <div className="mt-3 flex flex-wrap justify-center gap-2">
               <Button className="min-h-11" onClick={resumePayPal} disabled={resumingPayPal || Boolean(startingPlan)}>

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Home from '@/pages/Home';
@@ -376,6 +376,34 @@ describe('home, navigation, and recovery flows', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Record in Studio' }));
     await screen.findByText('Studio Page');
     expect(mockBase44.functions.invoke).toHaveBeenCalledWith('updateMyProfile', { welcome_tour_completed: true });
+  });
+
+  it('allows navigation after optional welcome preference save rejects', async () => {
+    mockAuthState.current = { ...mockAuthState.current, user: { id: 'user-1' }, isAuthenticated: true };
+    mockBase44.functions.invoke.mockRejectedValueOnce(new Error('Offline'));
+    renderWithProviders(<Routes>
+      <Route path="/" element={<WelcomeTour open onClose={() => {}} />} />
+      <Route path="/messages" element={<div>Messages opened</div>} />
+    </Routes>);
+    fireEvent.click(screen.getByRole('button', { name: 'Send a message' }));
+    await screen.findByText('Messages opened');
+    expect(mockBase44.functions.invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not block file sharing when optional welcome preference times out', async () => {
+    vi.useFakeTimers();
+    try {
+      mockAuthState.current = { ...mockAuthState.current, user: { id: 'user-1' }, isAuthenticated: true };
+      mockBase44.functions.invoke.mockImplementationOnce(() => new Promise(() => {}));
+      renderWithProviders(<Routes>
+        <Route path="/" element={<WelcomeTour open onClose={() => {}} />} />
+        <Route path="/files" element={<div>Files opened</div>} />
+      </Routes>);
+      fireEvent.click(screen.getByRole('button', { name: 'Share files' }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+      expect(screen.getByText('Files opened')).toBeTruthy();
+      expect(mockBase44.functions.invoke).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); }
   });
 
   it('registers push support without prompting for permission automatically', async () => {

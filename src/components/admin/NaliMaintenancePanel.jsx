@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import PayPalReconciliationHistory from "@/components/admin/PayPalReconciliationHistory";
 import PremiumConversionScorecard from "@/components/admin/PremiumConversionScorecard";
 import RegisteredUserDirectory from "@/components/admin/RegisteredUserDirectory";
+import InviteNewUser from "@/components/admin/InviteNewUser";
 import PayPalDonationAudit from "@/components/admin/PayPalDonationAudit";
 import { Wrench, Stethoscope, Loader2, AlertTriangle, CheckCircle2, ChevronDown, ChevronUp } from "lucide-react";
 
@@ -166,6 +167,7 @@ export default function NaliMaintenancePanel() {
         Nali can scan the entire app for data issues — broken records, stale statuses, out-of-sync counts — and automatically repair safe, non-destructive problems across every entity.
       </p>
 
+      <InviteNewUser />
       <RegisteredUserDirectory />
       <PayPalDonationAudit />
       <PremiumConversionScorecard />

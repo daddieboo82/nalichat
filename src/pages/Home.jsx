@@ -345,12 +345,18 @@ export default function Home() {
       <main className="mx-auto flex min-h-[70dvh] max-w-lg flex-col justify-center gap-4 px-5 py-12">
         <h1 className="font-heading text-3xl font-bold">Your profile is ready</h1>
         <Button asChild className="min-h-12 justify-start gap-3">
-          <Link to="/studio" replace><Music className="h-5 w-5" aria-hidden="true" />Record in Studio</Link>
+          <Link to="/studio" replace onClick={() => trackProductEvent("post_login_action", { user_id: user.id, source: "first_setup_action", action: "first_record", route: "/studio" })}><Music className="h-5 w-5" aria-hidden="true" />Record in Studio</Link>
         </Button>
         <Button asChild variant="outline" className="min-h-12 justify-start gap-3">
-          <Link to="/messages" replace><MessageSquare className="h-5 w-5" aria-hidden="true" />Send a message</Link>
+          <Link to="/messages" replace onClick={() => trackProductEvent("post_login_action", { user_id: user.id, source: "first_setup_action", action: "first_message_open", route: "/messages" })}><MessageSquare className="h-5 w-5" aria-hidden="true" />Send a message</Link>
         </Button>
-        <Button variant="ghost" onClick={() => navigate("/", { replace: true, state: null })}>Explore NaliBase</Button>
+        <Button asChild variant="outline" className="min-h-12 justify-start gap-3">
+          <Link to="/files" replace onClick={() => trackProductEvent("post_login_action", { user_id: user.id, source: "first_setup_action", action: "first_files_open", route: "/files" })}><FolderOpen className="h-5 w-5" aria-hidden="true" />Share files</Link>
+        </Button>
+        <Button asChild variant="ghost" className="min-h-11">
+          <Link to="/pricing?source=first_setup_action" replace onClick={() => trackProductEvent("upgrade_click", { user_id: user.id, source: "first_setup_action", cta: "explore_premium" })}>Explore Premium plans</Link>
+        </Button>
+        <Button variant="ghost" onClick={() => { trackProductEvent("post_login_action", { user_id: user.id, source: "first_setup_action", action: "first_explore", route: "/" }); navigate("/", { replace: true, state: null }); }}>Explore NaliBase</Button>
       </main>
     );
   }

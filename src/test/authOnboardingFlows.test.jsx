@@ -584,6 +584,26 @@ describe('auth and onboarding flows', () => {
     }
   });
 
+  it('offers status verification on a slow setup without submitting again', async () => {
+    vi.useFakeTimers();
+    try {
+      const id = 'slow-artist';
+      let resolveSave;
+      mockAuthState.current = { ...mockAuthState.current, user: { id, full_name: 'Artist' }, isAuthenticated: true,
+        checkUserAuth: vi.fn().mockResolvedValue({ id, onboarding_completed: true }) };
+      mockBase44.functions.invoke.mockImplementationOnce(() => new Promise(resolve => { resolveSave = resolve; }));
+      renderInRouter(<Onboarding />);
+      fireEvent.click(screen.getByRole('button', { name: 'Enter NaliBase' }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+      expect(screen.getByText(/Setup is taking longer than expected/)).toBeTruthy();
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Check setup status' })); });
+      expect(mockBase44.functions.invoke).toHaveBeenCalledTimes(1);
+      expect(mockAuthState.current.checkUserAuth).toHaveBeenCalledTimes(1);
+      await act(async () => { resolveSave({ data: { success: true, action: 'complete_onboarding', userId: id, onboardingCompleted: true } }); });
+      expect(mockAuthState.current.checkUserAuth).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('retries the session without saving the profile again', async () => {
     const id = '507f1f77bcf86cd799439012';
     const checkUserAuth = vi.fn()

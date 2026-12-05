@@ -29,6 +29,13 @@ import {
 } from "@/lib/subscriptionBilling";
 import { useAppleIAP } from "@/hooks/useAppleIAP";
 
+const FEATURE_GUIDANCE = Object.freeze({
+  "studio.ai_mastering": "AI Auto-Mastering applies EQ, compression, and limiting to your Studio bounce. It’s included in Premium and Premium Plus.",
+  message_search_filters: "Find past conversations with advanced message search. Included in Premium and Premium Plus.",
+  "files.premium_transfer": "Access premium file transfer tools with either paid plan. Premium Plus adds resumable transfers.",
+  "premium.creator_tools": "Get more NALI.ai requests and advanced Studio tools with either paid plan.",
+});
+
 function PlanCard({
   plan,
   period,
@@ -44,6 +51,7 @@ function PlanCard({
 }) {
   const price = plan.prices[period];
   const paid = plan.id !== "free";
+  const annualMonthlyEquivalent = (plan.prices.annual.amount / 12).toFixed(2);
 
   return (
     <article
@@ -67,10 +75,12 @@ function PlanCard({
         <span className="min-w-0 break-words text-sm text-muted-foreground">{price.suffix}</span>
       </div>
       {paid && period === "annual" && (
-        <p className="mt-2 break-words text-sm font-semibold leading-relaxed text-primary">
-          Save ${annualSavings(plan.id)} vs. paying monthly
-        </p>
+        <div className="mt-2 space-y-1 text-sm">
+          <p className="font-semibold text-primary">Save ${annualSavings(plan.id)} vs. paying monthly</p>
+          <p className="text-muted-foreground">Equivalent to ${annualMonthlyEquivalent}/month. Billed {price.label} once a year.</p>
+        </div>
       )}
+      {paid && period === "monthly" && <p className="mt-2 text-xs text-muted-foreground">Billed {price.label} monthly.</p>}
       <ul className="my-6 flex-1 space-y-3">
         {plan.features.map((feature) => (
           <li key={feature} className="flex min-w-0 items-start gap-3 text-sm leading-relaxed">
@@ -414,7 +424,7 @@ export default function PricingPlans({
           <h1 className="mt-3 font-heading text-3xl font-black tracking-tight sm:text-5xl">{copy.headline}</h1>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">{copy.subhead}</p>
           <p className="mt-4 font-semibold">Make music. Find collaborators. Finish songs. Release more.</p>
-          <p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground">Premium starts at $7.99/month. Unlock more NALI.ai, larger creative transfers, advanced messaging, and deeper Studio tools. Cancel anytime in Settings.</p>
+          <p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground">Premium starts at $7.99/month. Core messaging and Studio recording stay free. Upgrade for AI-assisted mastering, more NALI.ai requests and advanced messaging. Cancel anytime in Settings.</p>
           {!paidSubscriber && (
             <div className="mx-auto mt-4 flex max-w-lg flex-wrap justify-center gap-2">
               <a href="#premium-plan" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground focus-visible:ring-2 focus-visible:ring-primary/50">
@@ -429,17 +439,17 @@ export default function PricingPlans({
             <div className="mx-auto mt-5 grid max-w-3xl gap-2 text-left sm:grid-cols-2">
               <div className="rounded-2xl border border-primary/25 bg-primary/5 p-4">
                 <div className="flex items-center gap-2 font-bold"><Zap className="h-4 w-4 text-primary" /> Premium · $7.99/mo</div>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">For creators ready to work faster with more AI, advanced Studio tools, larger transfers and upgraded messaging.</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">For everyday creators: up to 200 AI requests per UTC day, AI-assisted mastering, voice transcription and scheduled messages.</p>
               </div>
               <div className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-4">
                 <div className="flex items-center gap-2 font-bold"><Crown className="h-4 w-4 text-amber-400" /> Premium Plus · $14.99/mo</div>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">For power users who want the highest AI limits, strongest Studio support and the complete premium creator experience.</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">For intensive workflows: up to 1,000 AI requests per UTC day, resumable transfers, locked chats and AI call summaries.</p>
               </div>
             </div>
           )}
           <div className="mx-auto mt-5 max-w-2xl rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
-            <span className="font-bold">{upgradeFeature ? "You came here to unlock a premium creator feature:" : "Why creators upgrade:"}</span>{" "}
-            {upgradeFeature === "studio.ai_mastering" ? "AI Auto-Mastering applies EQ, compression, and limiting to your Studio bounce. It’s included in Premium and Premium Plus." : upgradeFeature ? `${upgradeFeature.replaceAll(".", " ")}. Choose the plan that fits your workflow below.` : "fewer app switches, more room for creative files, and premium tools available right where the work happens."}
+            <span className="font-bold">{Object.hasOwn(FEATURE_GUIDANCE, upgradeFeature) ? "You came here to unlock a premium creator feature:" : "Why creators upgrade:"}</span>{" "}
+            {Object.hasOwn(FEATURE_GUIDANCE, upgradeFeature) ? FEATURE_GUIDANCE[upgradeFeature] : "Use AI-assisted mastering, advanced messaging and creator assistance alongside your free Studio and messaging tools."}
           </div>
           <div className="mx-auto mt-6 grid max-w-3xl grid-cols-2 gap-2 sm:grid-cols-5">{[[MessageSquare,"Messages"],[Music2,"Studio"],[Files,"File sharing"],[Sparkles,"NALI.ai"],[ShieldCheck,"Privacy"]].map(([Icon,label]) => <div key={label} className="rounded-xl border border-border/60 bg-card/60 px-3 py-2 text-xs font-semibold"><Icon className="mx-auto mb-1 h-4 w-4 text-primary" />{label}</div>)}</div>
         </div>
@@ -516,7 +526,7 @@ export default function PricingPlans({
 
         {isAuthenticated && !paidSubscriber && PAID_PLAN_IDS.includes(selectedBeforeSignup) && (
           <p className="mx-auto mt-6 max-w-2xl rounded-xl border border-primary/30 bg-primary/5 p-4 text-center text-sm" role="status">
-            Welcome back! Your selected {SUBSCRIPTION_CATALOG[selectedBeforeSignup].name} plan is ready below. Select its upgrade button to continue securely to PayPal.
+            Welcome back! Your selected {SUBSCRIPTION_CATALOG[selectedBeforeSignup].name} plan is ready below. Select its upgrade button to continue securely to {appleIAP.available ? "Apple" : "PayPal"}.
           </p>
         )}
 
@@ -587,7 +597,7 @@ export default function PricingPlans({
             </div>
           )}
           <Button className="ui-hover min-h-11 rounded-xl px-5" variant="ghost" onClick={continueFree}>Maybe later</Button>
-          <p className="mt-2 text-sm text-muted-foreground">Paid subscriptions can be canceled in Settings. Your current access remains available afterward.</p>
+          <p className="mt-2 text-sm text-muted-foreground">Paid subscriptions can be canceled in Settings. Free features remain available; paid access follows the remaining subscription period.</p>
         </div>
       </section>
     </div>

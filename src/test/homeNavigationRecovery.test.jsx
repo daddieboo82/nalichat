@@ -351,7 +351,7 @@ describe('home, navigation, and recovery flows', () => {
     expect(screen.getByText('Create')).toBeTruthy();
   });
 
-  it('completes the welcome tour and navigates to challenges', async () => {
+  it('completes the welcome tour and navigates directly to Studio', async () => {
     mockAuthState.current = {
       user: { id: 'user-1' },
       isAuthenticated: true,
@@ -369,17 +369,12 @@ describe('home, navigation, and recovery flows', () => {
     renderWithProviders(
       <Routes>
         <Route path="/" element={<WelcomeTour open onClose={() => {}} />} />
-        <Route path="/challenges" element={<div>Challenges Page</div>} />
+        <Route path="/studio" element={<div>Studio Page</div>} />
       </Routes>
     );
 
-    // The tour now opens with the premium prompt, then the welcome step.
-    fireEvent.click(screen.getByRole('button', { name: /Continue free/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Let's Go/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    fireEvent.click(screen.getByRole('button', { name: /Browse Challenges/i }));
-
-    await screen.findByText('Challenges Page');
+    fireEvent.click(screen.getByRole('button', { name: 'Record in Studio' }));
+    await screen.findByText('Studio Page');
     expect(mockBase44.functions.invoke).toHaveBeenCalledWith('updateMyProfile', { welcome_tour_completed: true });
   });
 

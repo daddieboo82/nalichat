@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.48';
 import { secrets } from 'base44:runtime';
+import { merchantDiagnostics } from '../../shared/paypalMerchantDiagnostics.ts';
 import { summarizeReconciliation } from '../../shared/paypalReconciliationSummary.ts';
 import { validWorkflowKey } from '../../shared/workflowAuth.ts';
 import { paypalPeriodEndForStatus, resolvePayPalSubscriptionStatus } from '../../shared/paypalSubscription.ts';
@@ -121,6 +122,32 @@ Deno.serve(async (req) => {
     }
 
     const summary = summarizeReconciliation(pending.length, results);
+    // Probe at most once per UTC hour, only when pending lookups are all 404.
+    // Diagnostic errors must not change the reconciliation outcome.
+    if (summary.checked > 0 && summary.not_found === summary.checked && new Date().getUTCMinutes() < 15) {
+      try {
+        const active = await base44.asServiceRole.entities.Subscription.filter(
+          { provider: 'paypal', status: 'active' }, '-created_date', 10,
+        );
+        const environment = (secrets.get('PAYPAL_ENVIRONMENT') || 'live').toLowerCase();
+        const reference = active.find((row: any) => row.paypal_environment === environment && row.subscription_id && row.paypal_plan_id && row.user_id && row.sku);
+        const diagnostics = await merchantDiagnostics(
+          path => fetch(apiBase() + path, { method: 'GET', headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' }, signal: AbortSignal.timeout(5000) }),
+          {
+            plans: [
+              { id: secrets.get('PAYPAL_PREMIUM_MONTHLY_PLAN_ID') || '', amount: 7.99, interval: 'MONTH' },
+              { id: secrets.get('PAYPAL_PREMIUM_YEARLY_PLAN_ID') || '', amount: 59.99, interval: 'YEAR' },
+              { id: secrets.get('PAYPAL_PREMIUM_PLUS_MONTHLY_PLAN_ID') || '', amount: 14.99, interval: 'MONTH' },
+              { id: secrets.get('PAYPAL_PREMIUM_PLUS_YEARLY_PLAN_ID') || '', amount: 99.99, interval: 'YEAR' },
+            ],
+            webhookId: secrets.get('PAYPAL_WEBHOOK_ID') || '',
+            webhookUrl: secrets.get('PAYPAL_WEBHOOK_URL') || 'https://nalichat.base44.app/functions/paypalWebhook',
+            reference,
+          },
+        );
+        Object.assign(summary, diagnostics);
+      } catch { console.warn('PayPal merchant diagnostic unavailable'); }
+    }
     const summaryRecorded = await saveSummary('completed', summary);
     console.info('PayPal reconciliation aggregate', { ...summary, summaryRecorded, durationMs: Date.now() - started });
     return Response.json({

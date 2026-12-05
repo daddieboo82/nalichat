@@ -23,3 +23,15 @@ describe('aggregate reconciliation summary', () => {
     expect(a.indexOf('summaryEntity = base44.asServiceRole.entities.PayPalReconciliationSummary')).toBeGreaterThan(a.indexOf("user?.role !== 'admin'"));
   });
 });
+
+import { merchantDiagnostics } from '../../base44/shared/paypalMerchantDiagnostics.ts';
+it('records bounded read-only merchant outcomes without leaking provider identifiers', async () => {
+  const paths = [];
+  const r = await merchantDiagnostics(async path => {
+    paths.push(path);
+    return new Response(null, { status: 404 });
+  }, { plans: [{ id: 'private-plan', amount: 7.99, interval: 'MONTH' }], webhookId: 'private-hook', webhookUrl: 'https://example.com', reference: { subscription_id: 'private-agreement' } });
+  expect(paths).toHaveLength(3);
+  expect(r).toEqual({ merchant_auth: 'verified', merchant_plan_states: 'http_404', merchant_webhook_state: 'http_404', merchant_reference_state: 'http_404' });
+  expect(JSON.stringify(r)).not.toContain('private');
+});

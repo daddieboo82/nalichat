@@ -163,6 +163,23 @@ describe("pricing plans", () => {
     expect(screen.getByText("$59.99")).toBeTruthy();
   });
 
+  it("shows the annual charge and monthly equivalent without initiating checkout", () => {
+    renderPricing();
+    fireEvent.click(screen.getByRole("button", { name: "Yearly" }));
+    expect(screen.getByText("Equivalent to $5.00/month. Billed $59.99 once a year.")).toBeTruthy();
+    expect(screen.getByText("Equivalent to $8.33/month. Billed $99.99 once a year.")).toBeTruthy();
+    expect(mockStartCheckout).not.toHaveBeenCalled();
+  });
+
+  it("explains known feature benefits and does not display unknown feature identifiers", () => {
+    const first = renderPricing({}, "/pricing?feature=message_search_filters");
+    expect(screen.getByText(/Find past conversations with advanced message search/)).toBeTruthy();
+    first.unmount();
+    renderPricing({}, "/pricing?feature=unrecognized_internal_feature");
+    expect(screen.queryByText(/unrecognized_internal_feature/)).toBeNull();
+    expect(mockStartCheckout).not.toHaveBeenCalled();
+  });
+
   it("renders variant B copy and server-eligibility-aware purchase language", () => {
     mockSubscription.current.subscription.trialEligible = false;
     renderPricing({ variantOverride: "B" });

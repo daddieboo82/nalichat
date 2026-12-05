@@ -20,6 +20,8 @@ import { Link } from "react-router-dom";
 import { Gem, Sparkles } from "lucide-react";
 import { useSubscription } from "@/hooks/useSubscription";
 import { trackProductEvent } from "@/lib/productAnalytics";
+import { premiumBannerOffer, bannerImpressionKey } from "@/lib/premiumBannerOffer";
+import { SUBSCRIPTION_CATALOG } from "@/lib/subscriptionCatalog";
 
 export default function AppLayout() {
   const location = useLocation();
@@ -31,6 +33,16 @@ export default function AppLayout() {
   const isPublicHome = location.pathname === '/' && !(isAuthenticated && user);
   const { subscription, hasPaidAccess, isLoading: subscriptionLoading, isError: subscriptionError } = useSubscription();
   const billingReviewNeeded = subscriptionError || subscription.hasPending;
+  const offer = premiumBannerOffer(location.pathname);
+  const showUpgrade = Boolean(isAuthenticated && user && !subscriptionLoading && !hasPaidAccess && !["/pricing", "/pricingplans"].includes(location.pathname.toLowerCase()));
+  const impressionKey = showUpgrade ? bannerImpressionKey(user?.id, offer, billingReviewNeeded) : null;
+  const seenOffers = useRef(new Set());
+  useEffect(() => {
+    if (!impressionKey || seenOffers.current.has(impressionKey)) return;
+    seenOffers.current.add(impressionKey);
+    trackProductEvent("upgrade_banner_impression", { source: "app_upgrade_banner", user_id: user.id, upgrade_feature: offer.feature });
+  }, [impressionKey, offer.feature, user?.id]);
+  const price = SUBSCRIPTION_CATALOG.premium.prices.monthly.label;
   const lastUserIdRef = useRef(user?.id || null);
   const audioPlayer = useAudioPlayer();
   const hasAudioPlayer = !!audioPlayer?.currentTrack;
@@ -61,19 +73,18 @@ export default function AppLayout() {
       {/* Storefront continuity — users remain visibly inside their selected NaliBase mall. */}
       <WorldContinuityBar />
 
-      {user && !subscriptionLoading && !hasPaidAccess && location.pathname !== "/pricing" && (
+      {showUpgrade && (
         <div className="relative z-20 border-b border-amber-400/15 bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-pink-500/10 px-3 py-2">
           <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2">
               <Sparkles className="h-4 w-4 shrink-0 text-amber-400" />
-              <p className="truncate text-xs text-foreground/80">
-                <strong className="text-foreground">{billingReviewNeeded ? "Review your existing Premium billing" : <><span className="sm:hidden">Premium from $7.99/mo</span><span className="hidden sm:inline">Unlock NALI.ai + Studio AI from $7.99/mo.</span></>}</strong>
-                {!billingReviewNeeded && <span className="hidden sm:inline"> Premium also adds advanced messaging and larger creative transfers.</span>}
+              <p className="min-w-0 text-xs leading-snug text-foreground/80">
+                <strong className="text-foreground">{billingReviewNeeded ? "Review your existing Premium billing" : <>{offer.benefit} <span className="font-normal whitespace-nowrap">from {price}/mo</span></>}</strong>
               </p>
             </div>
             <Link
-              to={billingReviewNeeded ? "/settings" : "/pricing?source=app_upgrade_banner"}
-              onClick={() => trackProductEvent(billingReviewNeeded ? "billing_review_click" : "upgrade_click", { source: "app_upgrade_banner", cta: billingReviewNeeded ? "review_billing" : "see_premium" })}
+              to={billingReviewNeeded ? "/settings" : "/pricing?source=app_upgrade_banner&feature=" + encodeURIComponent(offer.feature)}
+              onClick={() => trackProductEvent(billingReviewNeeded ? "billing_review_click" : "upgrade_click", { source: "app_upgrade_banner", cta: billingReviewNeeded ? "review_billing" : "see_premium", ...(billingReviewNeeded ? {} : { upgrade_feature: offer.feature }) })}
               className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-black text-black shadow-sm transition hover:bg-amber-300"
             >
               <Gem className="h-3.5 w-3.5" /> {billingReviewNeeded ? "Review billing" : "Compare plans"}

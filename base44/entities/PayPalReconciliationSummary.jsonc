@@ -63,6 +63,18 @@
     "payment_observed": {
       "type": "number",
       "minimum": 0
+    },
+    "merchant_auth": {
+      "type": "string"
+    },
+    "merchant_plan_states": {
+      "type": "string"
+    },
+    "merchant_webhook_state": {
+      "type": "string"
+    },
+    "merchant_reference_state": {
+      "type": "string"
     }
   },
   "required": [

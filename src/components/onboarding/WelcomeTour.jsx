@@ -48,11 +48,11 @@ export default function WelcomeTour({ open, onClose }) {
       if (res?.data?.error || res?.data?.success !== true ||
           res?.data?.action !== "update_my_profile" || res?.data?.userId !== id ||
           !res?.data?.updatedFields?.includes("welcome_tour_completed")) {
-        toast.error("Tour progress could not be saved. You can still continue.");
+        toast.error("Tour progress was not confirmed. You can still continue.");
       }
     } catch {
       if (activeAccount.current !== id) return;
-      toast.error("Tour progress could not be saved. You can still continue.");
+      toast.error("Tour progress was not confirmed. You can still continue.");
     } finally {
       if (inFlight.current === attempt) {
         inFlight.current = null;

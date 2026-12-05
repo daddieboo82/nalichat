@@ -4,6 +4,8 @@ import { useAuth } from "@/lib/AuthContext";
 import { Button } from "@/components/ui/button";
 
 const STAGES = [
+  ["upgrade_banner_impression", "Contextual upgrade banner shown"],
+  ["upgrade_click", "Upgrade links clicked"],
   ["entitlement_prompt_view", "Welcome offer viewed"],
   ["entitlement_prompt_convert", "Premium plans explored"],
   ["paywall_dismissed", "Continued free"],
@@ -36,6 +38,40 @@ export function summarizePremiumEvents(events, name) {
   const identities = new Set(matching.map(eventIdentity));
   const knownCustomers = new Set(matching.map(event => event.user_id || event.metadata?.user_id).filter(Boolean));
   return { attempts: matching.length, identities: identities.size, knownCustomers: knownCustomers.size };
+}
+
+// Count only identified accounts with a prior recorded banner exposure for the
+// same feature. Unattributed and pre-exposure events never enter the numerator.
+export function summarizeBannerConversions(events) {
+  const features = {
+    "studio.ai_mastering": "Studio AI mastering",
+    "message_search_filters": "Advanced message search",
+    "files.premium_transfer": "Premium file transfers",
+    "premium.creator_tools": "Creator tools",
+  };
+  const groups = new Map();
+  for (const event of [...events].sort((a, b) => Date.parse(a.created_date) - Date.parse(b.created_date))) {
+    if (event.source !== "app_upgrade_banner") continue;
+    const feature = event.metadata?.upgrade_feature;
+    if (!Object.hasOwn(features, feature)) continue;
+    const id = event.user_id || event.metadata?.user_id;
+    const time = Date.parse(event.created_date || "");
+    if (typeof id !== "string" || !id.trim() || !Number.isFinite(time)) continue;
+    const row = groups.get(feature) || { exposed: new Map(), clicked: new Map(), checkout: new Map(), purchased: new Set() };
+    const prior = (map) => map.has(id) && map.get(id) <= time;
+    if (event.event_name === "upgrade_banner_impression" && !row.exposed.has(id)) row.exposed.set(id, time);
+    if (event.event_name === "upgrade_click" && prior(row.exposed) && !row.clicked.has(id)) row.clicked.set(id, time);
+    if (event.event_name === "checkout_started" && prior(row.clicked) && !row.checkout.has(id)) row.checkout.set(id, time);
+    if (event.event_name === "purchase_completed" && prior(row.checkout)) row.purchased.add(id);
+    groups.set(feature, row);
+  }
+  return Object.entries(features).map(([feature, label]) => {
+    const row = groups.get(feature);
+    const exposed = row?.exposed.size || 0;
+    const clicked = row?.clicked.size || 0;
+    return { feature, label, exposed, clicked, checkouts: row?.checkout.size || 0, purchases: row?.purchased.size || 0,
+      clickRate: exposed ? Math.round(100 * clicked / exposed) : null };
+  });
 }
 
 export function checkoutErrorBreakdown(events) {
@@ -104,7 +140,7 @@ export default function PremiumConversionScorecard() {
       }
       const rows = STAGES.map(([key, label]) => ({ key, label, ...summarizePremiumEvents(events, key) }));
       const recovered = recoveredCheckoutCustomers(events);
-      setReport({ rows, recovered, errorReasons: checkoutErrorBreakdown(events), capped, readAt: new Date().toLocaleString() });
+      setReport({ rows, recovered, banners: summarizeBannerConversions(events), errorReasons: checkoutErrorBreakdown(events), capped, readAt: new Date().toLocaleString() });
     } catch {
       setError("Could not load funnel data. No subscription or billing records were changed.");
     } finally {
@@ -131,6 +167,17 @@ export default function PremiumConversionScorecard() {
                 <p className="text-xs text-muted-foreground">{row.label}</p>
                 <p className="text-xl font-bold tabular-nums">{row.attempts} <span className="text-xs font-normal text-muted-foreground">events</span></p>
                 <p className="mt-1 text-xs text-muted-foreground">{row.identities} distinct users/sessions · {row.knownCustomers} identified users</p>
+              </div>
+            ))}
+          </div>
+          <h4 className="mt-5 text-sm font-semibold">Contextual banner performance</h4>
+          <p className="mt-1 mb-3 text-xs text-muted-foreground">Distinct identified accounts with a recorded exposure followed by matching feature clicks, checkout and app-reported purchase events within this window. Missing or unattributed events are excluded; not settlement confirmation.</p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {report.banners.map(row => (
+              <div key={row.feature} className="rounded-lg border border-border bg-card p-3">
+                <p className="text-sm font-medium">{row.label}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{row.exposed} exposed · {row.clicked} clicked · {row.checkouts} checkout · {row.purchases} purchase</p>
+                <p className="mt-1 text-sm font-semibold tabular-nums">{row.clickRate === null ? "No recorded exposures" : row.clickRate + "% exposure-to-click"}</p>
               </div>
             ))}
           </div>

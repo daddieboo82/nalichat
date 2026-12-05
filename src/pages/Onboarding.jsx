@@ -79,6 +79,8 @@ function OnboardingForm({ destination }) {
   });
   const [formOwnerId, setFormOwnerId] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [slowSave, setSlowSave] = useState(false);
+  const [checkingStatus, setCheckingStatus] = useState(false);
   const saveInFlightRef = useRef(null);
   const activeUserIdRef = useRef(user?.id);
   activeUserIdRef.current = user?.id;
@@ -114,6 +116,8 @@ function OnboardingForm({ destination }) {
         // A previous account's pending save must not lock this account's form.
         saveInFlightRef.current = null;
         setLoading(false);
+        setSlowSave(false);
+        setCheckingStatus(false);
         setSavedProfileOwner(null);
         setOnboardingInteractionTracked(false);
         setFieldError(null);
@@ -194,6 +198,7 @@ function OnboardingForm({ destination }) {
     saveInFlightRef.current = saveAttempt;
     const stillCurrentAttempt = () => activeUserIdRef.current === submittingUserId && saveInFlightRef.current === saveAttempt;
     setLoading(true);
+    setSlowSave(false);
     // Once the backend confirms the profile, later auth-refresh failures
     // must not be presented as a failed save to the creator.
     let profileWriteConfirmed = profileSaved;
@@ -286,6 +291,39 @@ function OnboardingForm({ destination }) {
     }
   };
 
+  // Do not start another mutation while a slow save is unresolved. Let users
+  // verify the persisted profile instead, without losing their name draft.
+  useEffect(() => {
+    if (!loading || !user?.id) return;
+    const timer = setTimeout(() => setSlowSave(true), 10000);
+    return () => clearTimeout(timer);
+  }, [loading, user?.id]);
+
+  const checkPendingSetup = async () => {
+    const attempt = saveInFlightRef.current;
+    const id = user?.id;
+    if (!attempt || !id || checkingStatus) return;
+    setCheckingStatus(true);
+    try {
+      const refreshed = await checkUserAuth();
+      if (activeUserIdRef.current !== id || saveInFlightRef.current !== attempt) return;
+      if (refreshed?.id === id && refreshed.onboarding_completed === true) {
+        clearNameDraft(id);
+        saveInFlightRef.current = null;
+        setLoading(false);
+        navigate(destination, { replace: true });
+      } else {
+        setSetupError("Setup is not confirmed yet. Your original request may still finish. Check status again instead of submitting twice.");
+      }
+    } catch {
+      if (activeUserIdRef.current === id && saveInFlightRef.current === attempt) {
+        setSetupError("Could not verify setup. Check your connection and try checking status again.");
+      }
+    } finally {
+      if (activeUserIdRef.current === id) setCheckingStatus(false);
+    }
+  };
+
   if (initializing || (user?.id && formOwnerId !== user.id)) {
     return (
       <div className="flex min-h-screen min-h-[100dvh] items-center justify-center bg-background">
@@ -301,6 +339,12 @@ function OnboardingForm({ destination }) {
   const submitSection = (
     <>
       {setupError && <p className="text-sm text-destructive" role="alert">{setupError}</p>}
+      {loading && slowSave && (
+        <div className="space-y-2 rounded-xl border border-border p-3 text-sm" role="status">
+          <p>Setup is taking longer than expected. Your display name is retained in this tab.</p>
+          <Button type="button" variant="outline" className="min-h-11 w-full" disabled={checkingStatus} onClick={checkPendingSetup}>{checkingStatus ? "Checking setup..." : "Check setup status"}</Button>
+        </div>
+      )}
       <Button type="submit" disabled={loading} className="ui-hover min-h-12 w-full rounded-xl font-semibold shadow-lg shadow-primary/15" size="lg">
         {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
         {loading ? "Continuing..." : profileSaved ? "Continue" : studioDestination ? "Enter Studio" : "Enter NaliBase"}
@@ -347,6 +391,7 @@ function OnboardingForm({ destination }) {
               onChange={(e) => { if (user?.id === formOwnerId && !profileSaved) writeNameDraft(user.id, e.target.value); markOnboardingInteraction(); setFieldError(error => error?.field === "display_name" ? null : error); setForm(f => ({ ...f, display_name: e.target.value })); }}
               placeholder="What should we call you?"
             className="min-h-11 rounded-xl border-border/70 bg-background/70 focus:border-primary/60 focus:ring-2 focus:ring-primary/20" />
+            <p className="text-xs text-muted-foreground">Only your display name is required. Other details can wait.</p>
             <LengthHint id="setup-display-name-length" value={form.display_name} limit={PROFILE_LIMITS.display_name} />
           </div>
           {fieldError?.field === "display_name" && (
